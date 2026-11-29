@@ -144,6 +144,21 @@ class GameFlowTest {
         device.takeScreenshot(File(dir, "$name.png"))
     }
 
+    /** True once any of [texts] is on screen, scrolling the screen up and down while waiting. */
+    private fun waitForAnyScrolling(timeoutMs: Long, vararg texts: String): Boolean {
+        val end = System.currentTimeMillis() + timeoutMs
+        val w = device.displayWidth
+        val h = device.displayHeight
+        var down = true
+        while (System.currentTimeMillis() < end) {
+            if (texts.any { device.hasObject(By.textContains(it)) }) return true
+            if (down) device.swipe(w / 2, h * 3 / 4, w / 2, h / 4, 12) else device.swipe(w / 2, h / 4, w / 2, h * 3 / 4, 12)
+            down = !down
+            Thread.sleep(700)
+        }
+        return texts.any { device.hasObject(By.textContains(it)) }
+    }
+
     private fun isLandscape(): Boolean = onApp { _, a -> a.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
 
     private fun openSettings() {
@@ -931,20 +946,20 @@ class GameFlowTest {
         val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 10_000)
         assertNotNull("text field", field)
         field.text = "fire dragon"
-        waitFor("Fire Dragon")
+        assertTrue(waitForAnyScrolling(15_000, "Fire Dragon"))
         shot("40_skin_lab_preview")
-        click("BUY · 1000")
+        clickScrolling("BUY · 1000")
         pad(600)
         assertEquals(500, onApp { app, _ -> app.settings.coins })
         assertEquals(1, onApp { app, _ -> app.settings.customSkins.size })
         assertTrue("custom skin equipped", onApp { app, _ -> app.settings.selectedSkin >= 100 })
         assertEquals("Fire Dragon", onApp { app, _ -> com.ncorti.kotlin.template.app.game.Skins.byId(app.settings.selectedSkin).name })
-        waitFor("Fire Dragon")
+        assertTrue(waitForAnyScrolling(15_000, "Fire Dragon"))
         shot("41_skin_lab_owned")
         // Not enough coins for a second one.
         field.text = "ocean shark"
-        waitFor("Ocean Shark")
-        click("BUY · 1000")
+        assertTrue(waitForAnyScrolling(15_000, "Ocean Shark"))
+        clickScrolling("BUY · 1000")
         pad(400)
         assertEquals(1, onApp { app, _ -> app.settings.customSkins.size })
         assertEquals(500, onApp { app, _ -> app.settings.coins })
@@ -963,7 +978,7 @@ class GameFlowTest {
         waitFor("Shop")
         click("KILL ANIMATIONS  ·  2 of 10 owned")
         waitFor("Kill Animations")
-        waitFor("EQUIPPED")
+        assertTrue(waitForAnyScrolling(15_000, "EQUIPPED"))
         shot("42_kill_animations_shop")
         onApp { app, _ -> app.back() }
 
@@ -995,15 +1010,12 @@ class GameFlowTest {
         val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 10_000)
         assertNotNull("text field", field)
         field.text = "fire dragon"
-        click("DESIGN WITH AI")
-        // The free service may be slow, busy or unreachable from CI: any outcome must end with a usable preview.
-        val done = device.wait(
-            Until.hasObject(By.textStartsWith("The AI drew")), 60_000,
-        ) || device.hasObject(By.textContains("Using the offline Skin Lab"))
-        pad(500)
+        clickScrolling("DESIGN WITH AI")
+        // The free service may be slow, busy or unreachable from CI: any outcome must end with a message and a preview.
+        val done = waitForAnyScrolling(90_000, "The AI drew", "Using the offline Skin Lab")
         shot("44_skin_lab_ai_result")
-        assertTrue("AI request finished with a message", done || device.wait(Until.hasObject(By.textContains("offline Skin Lab")), 20_000))
-        assertTrue("a preview is still shown", device.hasObject(By.text("Fire Dragon")))
+        assertTrue("AI request finished with a message", done)
+        assertTrue("a preview is still shown", waitForAnyScrolling(10_000, "Fire Dragon"))
         onApp { app, _ -> app.settings.updateAiSkins(false) }
     }
 }
