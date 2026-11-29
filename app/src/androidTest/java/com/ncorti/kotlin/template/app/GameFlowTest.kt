@@ -985,4 +985,23 @@ class GameFlowTest {
         val earned = onApp { app, _ -> app.settings.recordRun(400, 1, true) }
         assertEquals(110, earned)
     }
+
+    @Test
+    fun skinLabOnlineAiEitherDesignsOrFallsBackGracefully() {
+        onApp { app, _ -> app.settings.updateAiSkins(true); app.open(com.ncorti.kotlin.template.app.Screen.LAB) }
+        waitFor("Skin Lab")
+        val field = device.wait(Until.findObject(By.clazz("android.widget.EditText")), 10_000)
+        assertNotNull("text field", field)
+        field.text = "fire dragon"
+        click("DESIGN WITH AI")
+        // The free service may be slow, busy or unreachable from CI: any outcome must end with a usable preview.
+        val done = device.wait(
+            Until.hasObject(By.textStartsWith("The AI drew")), 60_000,
+        ) || device.hasObject(By.textContains("Using the offline Skin Lab"))
+        pad(500)
+        shot("44_skin_lab_ai_result")
+        assertTrue("AI request finished with a message", done || device.wait(Until.hasObject(By.textContains("offline Skin Lab")), 20_000))
+        assertTrue("a preview is still shown", device.hasObject(By.text("Fire Dragon")))
+        onApp { app, _ -> app.settings.updateAiSkins(false) }
+    }
 }

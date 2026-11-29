@@ -7,21 +7,25 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.dp
@@ -31,6 +35,10 @@ import com.ncorti.kotlin.template.app.Screen
 import com.ncorti.kotlin.template.app.audio.Sfx
 import com.ncorti.kotlin.template.app.game.Skin
 import com.ncorti.kotlin.template.app.game.SkinLab
+import com.ncorti.kotlin.template.app.net.AiSkin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** Describe a snake in a few words, preview it, and buy it as your own skin. Everything runs on the phone. */
 @Composable
@@ -40,7 +48,17 @@ fun SkinLabScreen(app: AppState) {
     var prompt by remember { mutableStateOf("") }
     var variation by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("") }
-    val look = if (prompt.isBlank()) null else SkinLab.generate(prompt, variation)
+    var busy by remember { mutableStateOf(false) }
+    var ai by remember { mutableStateOf<AiSkin.Ok?>(null) }
+    var aiKey by remember { mutableStateOf("") }
+    val scope = rememberCoroutineScope()
+    val key = "${prompt.trim()}#$variation"
+    val aiNow = if (ai != null && aiKey == key) ai else null
+    val look = when {
+        prompt.isBlank() -> null
+        aiNow != null -> aiNow.look
+        else -> SkinLab.generate(prompt, variation)
+    }
 
     ScreenFrame("Skin Lab", onBack = { app.open(Screen.SKINS) }) {
         Text(
@@ -69,9 +87,58 @@ fun SkinLabScreen(app: AppState) {
                 ),
                 modifier = Modifier.fillMaxWidth(),
             )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Switch(checked = s.aiSkins, onCheckedChange = { s.updateAiSkins(it) })
+                Column(Modifier.padding(start = 10.dp)) {
+                    Text("Use online AI", color = Neon.Text, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                    Text(
+                        "Free, no account. Sends only your words to the Pollinations image service, then picks your colours from the picture it draws. Off = nothing leaves your phone.",
+                        color = Neon.Dim, fontSize = 11.sp,
+                    )
+                }
+            }
             if (look != null) {
                 SkinPreview(Skin(-1, look.name, 0, look.head, look.tail, look.glow, look.rainbow), Modifier.fillMaxWidth().height(70.dp))
-                Text(look.name, color = Neon.Text, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (aiNow != null) {
+                        androidx.compose.foundation.Image(
+                            bitmap = aiNow.picture.asImageBitmap(),
+                            contentDescription = "AI picture",
+                            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(8.dp)),
+                        )
+                    }
+                    Column {
+                        Text(look.name, color = Neon.Text, fontWeight = FontWeight.Black, fontSize = 16.sp)
+                        Text(
+                            if (aiNow != null) "Designed by online AI" else "Offline Skin Lab",
+                            color = if (aiNow != null) Neon.Lime else Neon.Dim, fontSize = 11.sp, fontWeight = FontWeight.Bold,
+                        )
+                    }
+                }
+                if (s.aiSkins) {
+                    NeonButton(
+                        if (busy) "DESIGNING WITH AI…" else "DESIGN WITH AI",
+                        {
+                            if (!busy) {
+                                busy = true
+                                message = ""
+                                val p = prompt
+                                val v = variation
+                                scope.launch {
+                                    val r = withContext(Dispatchers.IO) { AiSkin.design(p, v) }
+                                    busy = false
+                                    when (r) {
+                                        is AiSkin.Ok -> { ai = r; aiKey = "${p.trim()}#$v"; message = "The AI drew a picture and chose these colours." }
+                                        is AiSkin.Fail -> message = r.reason + (if (r.retrySeconds > 0) " Try again in ${r.retrySeconds} s." else "") + " Using the offline Skin Lab instead."
+                                    }
+                                }
+                            }
+                        },
+                        Modifier.fillMaxWidth().height(46.dp),
+                        primary = !busy,
+                        accent = Neon.Lime,
+                    )
+                }
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                     NeonButton(
                         "TRY ANOTHER",

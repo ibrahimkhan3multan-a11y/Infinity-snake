@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- INTERNET is used only by "Play Online" (room codes through your own relay server).
-         Arena, Solo and everything else work fully offline and never touch the network.
+    <!-- INTERNET is used only by "Play Online" (room codes through your own relay server) and by the
+         optional "Use online AI" switch in the Skin Lab (off by default; sends only the typed words to the
+         free Pollinations image service). Arena, Solo and everything else work fully offline.
          VIBRATE lets the Vibration setting buzz on eliminations. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.VIBRATE" />

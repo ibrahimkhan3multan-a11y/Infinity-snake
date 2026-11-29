@@ -48,6 +48,11 @@ class Settings(context: Context) {
     var customSkins by mutableStateOf(loadCustomSkins().also { Skins.custom = it })
         private set
 
+    /** Skin Lab may ask the free online AI for a design (sends the typed words to the internet). */
+    var aiSkins by mutableStateOf(sp.getBoolean("ai_skins", false))
+        private set
+    fun updateAiSkins(v: Boolean) { aiSkins = v; sp.edit().putBoolean("ai_skins", v).apply() }
+
     /** Owned kill animations and the equipped one (0 = the free Pop). */
     var killFxOwned by mutableStateOf(parseSet(sp.getString("killfx_owned", "0"), addDefaults = false) + 0)
         private set
