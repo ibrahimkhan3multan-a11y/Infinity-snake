@@ -961,7 +961,9 @@ class GameFlowTest {
 
         onApp { app, _ -> app.open(com.ncorti.kotlin.template.app.Screen.SHOP) }
         waitFor("Shop")
-        clickScrolling("Shockwave")
+        click("KILL ANIMATIONS  ·  2 of 10 owned")
+        waitFor("Kill Animations")
+        waitFor("EQUIPPED")
         shot("42_kill_animations_shop")
         onApp { app, _ -> app.back() }
 

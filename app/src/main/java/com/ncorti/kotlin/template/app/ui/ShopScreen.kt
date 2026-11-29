@@ -41,11 +41,16 @@ fun ShopScreen(app: AppState) {
             Modifier.fillMaxWidth().height(46.dp),
             accent = Neon.Pink,
         )
+        NeonButton(
+            "KILL ANIMATIONS  ·  ${s.killFxOwned.size} of ${com.ncorti.kotlin.template.app.game.KillFxs.all.size} owned",
+            { app.open(com.ncorti.kotlin.template.app.Screen.FX) },
+            Modifier.fillMaxWidth().height(46.dp),
+            accent = Neon.Lime,
+        )
         Text("PERMANENT UPGRADE", color = Neon.Dim, fontSize = 11.sp, letterSpacing = 1.sp)
         TankCard(app)
         Text("POWERS  ·  unlock once, use them every run, upgrade for longer use and shorter cooldown", color = Neon.Dim, fontSize = 11.sp, letterSpacing = 1.sp)
         Powers.all.forEach { PowerCard(app, it) }
-        KillFxSection(app)
     }
 }
 

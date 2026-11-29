@@ -99,10 +99,7 @@ jobs:
           arch: x86_64
           profile: pixel_5
           disable-animations: true
-          script: |
-            mkdir -p app/build/outputs/logcat
-            (adb logcat -v time > app/build/outputs/logcat/logcat.txt &)
-            ./gradlew :app:connectedDebugAndroidTest --stacktrace ; rc=0 ; adb logcat -d -s WATCHDOG:E | cut -c1-6000 | head -20 ; exit 
+          script: bash .github/emulator-run.sh
 
       - name: Upload screenshots and reports
         if: always()

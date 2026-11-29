@@ -23,6 +23,7 @@ import com.ncorti.kotlin.template.app.ui.HowToScreen
 import com.ncorti.kotlin.template.app.ui.InfinityTheme
 import com.ncorti.kotlin.template.app.ui.LocalAudio
 import com.ncorti.kotlin.template.app.ui.MenuScreen
+import com.ncorti.kotlin.template.app.ui.KillFxScreen
 import com.ncorti.kotlin.template.app.ui.ModesScreen
 import com.ncorti.kotlin.template.app.ui.OnlineScreen
 import com.ncorti.kotlin.template.app.ui.QuestsScreen
@@ -108,6 +109,7 @@ private fun Root(app: AppState) {
                 Screen.BACKUP -> BackupScreen(app)
                 Screen.MODES -> ModesScreen(app)
                 Screen.LAB -> SkinLabScreen(app)
+                Screen.FX -> KillFxScreen(app)
             }
         }
         ModMenu(app)

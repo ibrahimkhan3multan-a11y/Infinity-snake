@@ -37,14 +37,22 @@ import com.ncorti.kotlin.template.app.game.KillFxs
 import kotlin.math.cos
 import kotlin.math.sin
 
-/** Shop section: buy and equip kill animations. */
+/** Buy and equip kill animations. */
 @Composable
-fun KillFxSection(app: AppState) {
+fun KillFxScreen(app: AppState) {
+    ScreenFrame("Kill Animations", onBack = { app.open(com.ncorti.kotlin.template.app.Screen.SHOP) }) {
+        Text("Coins: ${app.settings.coins}", color = Neon.Cyan, fontWeight = FontWeight.SemiBold)
+        KillFxSection(app)
+    }
+}
+
+@Composable
+private fun KillFxSection(app: AppState) {
     val s = app.settings
     val audio = LocalAudio.current
     Text(
-        "KILL ANIMATIONS  ·  play when you eliminate a snake, and some give coins, boost or speed on every kill",
-        color = Neon.Dim, fontSize = 11.sp, letterSpacing = 1.sp,
+        "These play when you eliminate a snake. Some also give coins, boost or speed on every kill.",
+        color = Neon.Dim, fontSize = 12.sp,
     )
     KillFxs.all.forEach { fx ->
         val owned = fx.id in s.killFxOwned
