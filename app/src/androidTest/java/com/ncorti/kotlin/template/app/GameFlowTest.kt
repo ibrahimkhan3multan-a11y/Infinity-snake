@@ -743,6 +743,8 @@ class GameFlowTest {
         assertFalse(onApp { app, _ -> app.session!!.routeActive })
         onApp { app, _ ->
             val s = app.session!!
+            // A known spot far from the buddy: where the earlier autopilot left us is random.
+            s.world.player.place(-1500f, 0f, 0f, 40f)
             val buddy = s.world.addRemote("Buddy", 0xFF00FF00.toInt(), 0xFF008800.toInt(), false, false)
             buddy.place(600f, 0f, 0f, 20f)
             buddy.grace = 1_000_000f
