@@ -75,11 +75,11 @@ private fun KillFxSection(app: AppState) {
             }
             when {
                 equipped -> Text("EQUIPPED", color = Neon.Cyan, fontWeight = FontWeight.Black, fontSize = 12.sp)
-                owned -> NeonButton("Equip", { s.selectKillFx(fx.id); audio.play(Sfx.CLICK) }, Modifier.width(120.dp), primary = false)
+                owned -> NeonButton("Equip", { s.selectKillFx(fx.id); audio.play(Sfx.CLICK) }, Modifier.width(190.dp), primary = false)
                 else -> NeonButton(
                     "Unlock · ${fx.cost}",
                     { if (s.buyKillFx(fx.id)) audio.play(Sfx.COIN) else audio.play(Sfx.DENIED) },
-                    Modifier.width(150.dp),
+                    Modifier.width(190.dp),
                     primary = s.coins >= fx.cost,
                     accent = Neon.Pink,
                 )
