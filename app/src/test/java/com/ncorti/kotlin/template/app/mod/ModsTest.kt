@@ -155,6 +155,19 @@ class ModsTest {
     }
 
     @Test
+    fun aPowerWhoseModWasSwitchedOffDoesNotCrashTheHud() {
+        val m = ok("""{"name":"Q","powers":[{"name":"Gone","effects":["shield"]}]}""")
+        Powers.mods = m.powers
+        val gone = Powers.byId("q.gone")!!
+        val kit = PowerState()
+        Powers.mods = emptyList()
+        val s = World(Random(1), botCount = 0, deadlyWalls = false, playerSkin = Skins.all[0], ambientFood = 0).player
+        s.place(0f, 0f, 0f, 20f)
+        assertEquals(0, kit.cooldownSeconds(s, gone))
+        assertFalse(kit.isActive(s, gone))
+    }
+
+    @Test
     fun modPelletsSpawnOfflineGiveTheirEffectsAndStayOutOfOnlineRooms() {
         val ids = listOf(PelletKind(Pellets.FIRST_MOD_ID, "Zap", "", 0xFFFF0000.toInt(), 0xFFFFFFFF.toInt(), 30f, 100, mapOf("energy" to 40f, "shield" to 4f)))
         Pellets.mods = ids

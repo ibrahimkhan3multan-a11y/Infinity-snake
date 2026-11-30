@@ -15,6 +15,9 @@ class PowerState {
     /** Tester option: powers can be used again straight away. */
     var noCooldown = false
 
+    /** Seconds left on the power's cooldown. A power that is no longer loaded (its mod was switched off) counts as ready. */
+    private fun waitOf(p: Power): Float = wait.getOrElse(Powers.indexOf(p)) { 0f }
+
     private fun effectLeftById(s: Snake, id: String): Float = when (id) {
         Powers.SHIELD.id -> s.shield
         Powers.MAGNET.id -> s.magnet
@@ -40,17 +43,18 @@ class PowerState {
 
     /** Whole seconds until the power can be used again once its effect ended (0 = ready). */
     fun cooldownSeconds(s: Snake, p: Power): Int =
-        ceil((wait[Powers.indexOf(p)] - effectLeft(s, p)).coerceAtLeast(0f)).toInt()
+        ceil((waitOf(p) - effectLeft(s, p)).coerceAtLeast(0f)).toInt()
 
     fun ready(s: Snake, p: Power, level: Int): Boolean =
-        level > 0 && s.alive && !isActive(s, p) && (noCooldown || wait[Powers.indexOf(p)] <= 0f)
+        level > 0 && s.alive && !isActive(s, p) && (noCooldown || waitOf(p) <= 0f)
 
     /** Fires the power if it is ready. Returns true if it was used. */
     fun use(s: Snake, p: Power, level: Int): Boolean {
         if (!ready(s, p, level)) return false
         val dur = p.duration(level)
         if (p.isMod) p.effects.forEach { apply(s, it, dur) } else apply(s, p.id, dur)
-        wait[Powers.indexOf(p)] = if (noCooldown) 0f else dur + p.cooldown(level)
+        val i = Powers.indexOf(p)
+        if (i in wait.indices) wait[i] = if (noCooldown) 0f else dur + p.cooldown(level)
         return true
     }
 
