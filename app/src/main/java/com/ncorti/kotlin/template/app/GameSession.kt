@@ -413,7 +413,7 @@ class GameSession(
         if (!isGuest) {
             world.mode = modMode?.base ?: settings.gameMode
             world.arena = modMode?.arena ?: Cfg.ARENA_SIZES[settings.arenaSize]
-            modMode?.let { world.speedMul *= it.speed }
+            modMode?.let { world.scaleSpeed(it.speed) }
         }
         world.onBomb = { x, y -> bombBlast(x, y) }
         guest?.sendHello()

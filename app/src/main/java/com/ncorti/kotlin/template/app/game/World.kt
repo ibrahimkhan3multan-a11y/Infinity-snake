@@ -89,6 +89,11 @@ class World(
     var speedMul = 1f
         private set
 
+    /** Mod modes: scales everybody's speed on top of the mode's own. */
+    fun scaleSpeed(f: Float) {
+        speedMul *= f
+    }
+
     // Falling bombs. bt > 0: still falling (the warning circle shows); bt <= 0: just exploded.
     val bx = FloatArray(Cfg.MAX_BOMBS)
     val by = FloatArray(Cfg.MAX_BOMBS)
