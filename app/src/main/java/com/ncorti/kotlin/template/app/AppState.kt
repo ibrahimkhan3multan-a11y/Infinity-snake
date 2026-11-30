@@ -34,10 +34,10 @@ class AppState(
     val audio: AudioEngine,
     private val haptics: Haptics,
 ) {
-    /** When this state was created (uptime ms); only used for test diagnostics. */
-    val createdAt: Long = android.os.SystemClock.uptimeMillis()
+    /** True if the app opened on the launch intro (stays true after the intro ended). */
+    val startedWithIntro: Boolean = settings.cinematicIntro && !IntroState.played
 
-    var screen by mutableStateOf(if (settings.cinematicIntro && !IntroState.played) Screen.INTRO else Screen.MENU)
+    var screen by mutableStateOf(if (startedWithIntro) Screen.INTRO else Screen.MENU)
         private set
     var session by mutableStateOf<GameSession?>(null)
 

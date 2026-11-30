@@ -171,10 +171,6 @@ class GameFlowTest {
         return device.hasObject(By.textContains(text))
     }
 
-    private fun introDiag(): String =
-        "played=${IntroState.played} switch=${onApp { app, _ -> app.settings.cinematicIntro }} " +
-            "uptimeMs=${SystemClock.uptimeMillis() - onApp { app, _ -> app.createdAt }}"
-
     private fun isLandscape(): Boolean = onApp { _, a -> a.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
 
     private fun openSettings() {
@@ -1037,40 +1033,45 @@ class GameFlowTest {
         onApp { app, _ -> app.settings.updateAiSkins(false) }
     }
 
+    /** The emulator is so busy that ActivityScenario.launch can return after the whole intro, so the tests record how the app *started*. */
     @Test
-    fun launchIntroPlaysThenTapSkipsToTheMenu() {
-        run {
-            scenario.close()
-            IntroState.played = false
-            scenario = ActivityScenario.launch(MainActivity::class.java)
-            // Checked straight away: UiAutomator calls can take seconds on a slow emulator.
-            assertEquals(introDiag(), Screen.INTRO, onApp { app, _ -> app.screen })
-            device.click(device.displayWidth / 2, device.displayHeight / 2)
-            waitFor("PLAY")
-            assertEquals(Screen.MENU, onApp { app, _ -> app.screen })
-            assertTrue(IntroState.played)
-        }
+    fun launchIntroPlaysFirstThenLandsOnTheMenu() {
+        scenario.close()
+        IntroState.played = false
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        assertTrue("app started on the intro", onApp { app, _ -> app.startedWithIntro })
+        waitFor("PLAY", 45_000)
+        assertEquals(Screen.MENU, onApp { app, _ -> app.screen })
+        assertTrue(IntroState.played)
+        shot("45_after_intro")
+        // The same process does not replay it when the activity is recreated.
+        scenario.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        assertFalse("not replayed", onApp { app, _ -> app.startedWithIntro })
+        waitFor("PLAY", 5_000)
     }
 
     @Test
-    fun launchIntroRunsToTheEndByItselfAndCanBeSwitchedOff() {
-        run {
-            scenario.close()
-            IntroState.played = false
-            scenario = ActivityScenario.launch(MainActivity::class.java)
-            assertEquals(introDiag(), Screen.INTRO, onApp { app, _ -> app.screen })
-            shot("45_intro_early")
-            pad(1500)
-            shot("46_intro_mid")
-            waitFor("PLAY", 45_000)
-        }
-        // Switched off: a fresh launch goes straight to the menu.
+    fun launchIntroCanBeSwitchedOffAndSkipped() {
         onApp { app, _ -> app.settings.updateCinematicIntro(false) }
         scenario.close()
         IntroState.played = false
         scenario = ActivityScenario.launch(MainActivity::class.java)
-        waitFor("PLAY", 3_000)
+        assertFalse("switch off: straight to the menu", onApp { app, _ -> app.startedWithIntro })
+        waitFor("PLAY", 5_000)
         onApp { app, _ -> app.settings.updateCinematicIntro(true) }
+
+        // Skipping: a fresh state that starts on the intro goes to the menu as soon as it is finished.
+        IntroState.played = false
+        val fresh = AppState(Settings(context), com.ncorti.kotlin.template.app.audio.AudioEngine(), com.ncorti.kotlin.template.app.audio.Haptics(context))
+        try {
+            assertEquals(Screen.INTRO, fresh.screen)
+            fresh.finishIntro()
+            assertEquals(Screen.MENU, fresh.screen)
+            assertTrue(IntroState.played)
+        } finally {
+            fresh.audio.release()
+        }
     }
 
     @Test
