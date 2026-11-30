@@ -159,6 +159,28 @@ class GameFlowTest {
         return texts.any { device.hasObject(By.textContains(it)) }
     }
 
+    /** Scrolls the screen down (only down) until [text] is visible. */
+    private fun scrollDownTo(text: String, maxSwipes: Int = 24): Boolean {
+        val w = device.displayWidth
+        val h = device.displayHeight
+        repeat(maxSwipes) {
+            if (device.hasObject(By.textContains(text))) return true
+            device.swipe(w / 2, (h * 0.8).toInt(), w / 2, (h * 0.35).toInt(), 20)
+            Thread.sleep(350)
+        }
+        return device.hasObject(By.textContains(text))
+    }
+
+    /** CI turns system animations off, which (rightly) also skips the intro; turn them on for a test that needs the intro. */
+    private fun withSystemAnimations(block: () -> Unit) {
+        device.executeShellCommand("settings put global animator_duration_scale 1.0")
+        try {
+            block()
+        } finally {
+            device.executeShellCommand("settings put global animator_duration_scale 0")
+        }
+    }
+
     private fun isLandscape(): Boolean = onApp { _, a -> a.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
 
     private fun openSettings() {
@@ -1023,31 +1045,36 @@ class GameFlowTest {
 
     @Test
     fun launchIntroPlaysThenTapSkipsToTheMenu() {
-        IntroState.played = false
-        scenario.close()
-        scenario = ActivityScenario.launch(MainActivity::class.java)
-        pad(1200)
-        assertFalse("the intro is on screen, not the menu", device.hasObject(By.text("PLAY")))
-        assertEquals(Screen.INTRO, onApp { app, _ -> app.screen })
-        shot("45_intro_early")
-        pad(1800)
-        shot("46_intro_mid")
-        device.click(device.displayWidth / 2, device.displayHeight / 2)
-        waitFor("PLAY")
-        assertEquals(Screen.MENU, onApp { app, _ -> app.screen })
-        assertTrue(IntroState.played)
+        withSystemAnimations {
+            scenario.close()
+            IntroState.played = false
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            pad(1200)
+            assertFalse("the intro is on screen, not the menu", device.hasObject(By.text("PLAY")))
+            assertEquals(Screen.INTRO, onApp { app, _ -> app.screen })
+            shot("45_intro_early")
+            pad(1800)
+            shot("46_intro_mid")
+            device.click(device.displayWidth / 2, device.displayHeight / 2)
+            waitFor("PLAY")
+            assertEquals(Screen.MENU, onApp { app, _ -> app.screen })
+            assertTrue(IntroState.played)
+        }
     }
 
     @Test
     fun launchIntroRunsToTheEndByItselfAndCanBeSwitchedOff() {
-        IntroState.played = false
-        scenario.close()
-        scenario = ActivityScenario.launch(MainActivity::class.java)
-        waitFor("PLAY", 20_000)
+        withSystemAnimations {
+            scenario.close()
+            IntroState.played = false
+            scenario = ActivityScenario.launch(MainActivity::class.java)
+            assertEquals(Screen.INTRO, onApp { app, _ -> app.screen })
+            waitFor("PLAY", 20_000)
+        }
         // Switched off: a fresh launch goes straight to the menu.
         onApp { app, _ -> app.settings.updateCinematicIntro(false) }
-        IntroState.played = false
         scenario.close()
+        IntroState.played = false
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitFor("PLAY", 3_000)
         onApp { app, _ -> app.settings.updateCinematicIntro(true) }
@@ -1068,7 +1095,7 @@ class GameFlowTest {
     fun shopListsTheNewPowers() {
         click("SHOP")
         for (name in listOf("Phoenix", "Thunder", "Gold Rush", "Bloom", "Siphon")) {
-            assertTrue("$name card", waitForAnyScrolling(20_000, name))
+            assertTrue("$name card", scrollDownTo(name))
         }
     }
 
