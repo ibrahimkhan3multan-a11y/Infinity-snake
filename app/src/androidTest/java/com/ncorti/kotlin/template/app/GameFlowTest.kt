@@ -1159,7 +1159,7 @@ class GameFlowTest {
         waitFor("IMPORT MOD (.zip / .json)")
         waitFor("COPY AI GUIDE")
         assertTrue(onApp { app, _ -> app.settings.mods.importText(com.ncorti.kotlin.template.app.ui.EXAMPLE_MOD).ok })
-        waitFor("Neon Pack")
+        assertTrue("imported mod is listed (below the buttons)", scrollDownTo("Neon Pack"))
         shot("52_mods_screen")
         assertEquals(1, com.ncorti.kotlin.template.app.game.Skins.mods.size)
         onApp { app, _ -> app.settings.mods.setEnabled("neon-pack", false) }
