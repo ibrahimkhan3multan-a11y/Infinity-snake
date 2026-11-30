@@ -50,6 +50,7 @@ class GameFlowTest {
     fun setUp() {
         device.setOrientationNatural()
         context.getSharedPreferences("infinity_snake", Context.MODE_PRIVATE).edit().clear().commit()
+        File(context.filesDir, "mods").deleteRecursively()
         scenario = ActivityScenario.launch(MainActivity::class.java)
         waitFor("PLAY")
         // Diagnostic: if a test is still running after 60 s, log where the main thread is stuck.
@@ -1107,5 +1108,72 @@ class GameFlowTest {
         pad(600)
         shot("49_special_pellets")
         assertTrue(onApp { app, _ -> app.session!!.world.player.alive })
+    }
+
+    @Test
+    fun importedModAddsSkinPowerModeAndCodeAndPlaysOffline() {
+        val settings = { onApp { app, _ -> app.settings } }
+        val r = onApp { app, _ -> app.settings.mods.importText(com.ncorti.kotlin.template.app.ui.EXAMPLE_MOD) }
+        assertTrue("imported: ${r.message}", r.ok)
+        assertTrue("no warnings: ${r.warnings}", r.warnings.isEmpty())
+        try {
+            // The code gives coins and the mod skin.
+            val redeemed = onApp { app, _ -> app.settings.redeem("neonpack") }
+            assertTrue("code works: $redeemed", redeemed is Settings.Redeem.Ok)
+            val hot = com.ncorti.kotlin.template.app.game.Skins.mods.first { it.name == "Hot Pink" }
+            assertTrue("skin unlocked by the code", onApp { app, _ -> hot.id in app.settings.unlocked })
+            assertEquals(250, settings().coins)
+
+            // The power shows in the shop and can be unlocked.
+            onApp { app, _ -> app.open(Screen.SHOP) }
+            waitFor("Shop")
+            assertTrue("mod power in the shop", scrollDownTo("Iron Boost"))
+            shot("50_shop_with_mod_power")
+            val power = com.ncorti.kotlin.template.app.game.Powers.byId("neon-pack.iron-boost")!!
+            assertTrue(onApp { app, _ -> app.settings.upgradePower(power) })
+
+            // The mode changes the match: small map, 20 bots.
+            onApp { app, _ -> app.settings.updateModMode("neon-pack.tiny-rumble"); app.back() }
+            waitFor("PLAY")
+            startArena()
+            val sess = session()
+            assertNotNull(sess.modMode)
+            assertEquals(2600f, sess.world.arena, 0.5f)
+            assertEquals(21, sess.world.snakes.size)
+            assertEquals("Tiny Rumble", sess.modeName)
+
+            // The mod power works in a match: shield + dash.
+            assertTrue(onApp { app, _ -> app.session!!.powerReady(power) })
+            onApp { app, _ -> app.session!!.usePower(power) }
+            assertTrue("shield on", onApp { app, _ -> app.session!!.world.player.shield > 0f })
+            shot("51_mod_power_active")
+        } finally {
+            onApp { app, _ -> app.settings.updateModMode(""); app.settings.mods.delete("neon-pack") }
+        }
+    }
+
+    @Test
+    fun modsScreenListsSwitchesAndRemovesMods() {
+        onApp { app, _ -> app.open(Screen.MODS) }
+        waitFor("Mods")
+        waitFor("IMPORT MOD (.zip / .json)")
+        waitFor("COPY AI GUIDE")
+        assertTrue(onApp { app, _ -> app.settings.mods.importText(com.ncorti.kotlin.template.app.ui.EXAMPLE_MOD).ok })
+        waitFor("Neon Pack")
+        shot("52_mods_screen")
+        assertEquals(1, com.ncorti.kotlin.template.app.game.Skins.mods.size)
+        onApp { app, _ -> app.settings.mods.setEnabled("neon-pack", false) }
+        assertEquals(0, com.ncorti.kotlin.template.app.game.Skins.mods.size)
+        assertEquals(0, com.ncorti.kotlin.template.app.game.Powers.mods.size)
+        onApp { app, _ -> app.settings.mods.setEnabled("neon-pack", true) }
+        assertEquals(1, com.ncorti.kotlin.template.app.game.Powers.mods.size)
+        // The guide is bundled with the app so it can be copied from the screen.
+        val guide = context.assets.open("MODDING.md").bufferedReader().use { it.readText() }
+        assertTrue(guide.contains("Infinity Snake: modding guide"))
+        // A bad paste gives a clear message and changes nothing.
+        val bad = onApp { app, _ -> app.settings.mods.importText("{ nope") }
+        assertFalse(bad.ok)
+        onApp { app, _ -> app.settings.mods.delete("neon-pack") }
+        assertEquals(0, onApp { app, _ -> app.settings.mods.mods.size })
     }
 }
