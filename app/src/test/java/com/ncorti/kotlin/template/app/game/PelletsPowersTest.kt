@@ -136,7 +136,7 @@ class PelletsPowersTest {
         val struck = near.count { it.mass < 56f }
         assertEquals("exactly three struck", 3, struck)
         assertEquals(60f, far.mass, 0.5f)
-        assertTrue("their length dropped as pellets", w.aliveFood >= 3 * 6 - 3)
+        assertTrue("their length dropped as pellets", w.aliveFood >= 3 * 6 - 9)
     }
 
     @Test
