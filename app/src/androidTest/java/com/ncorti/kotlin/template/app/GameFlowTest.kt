@@ -1041,7 +1041,6 @@ class GameFlowTest {
             scenario = ActivityScenario.launch(MainActivity::class.java)
             // Checked straight away: UiAutomator calls can take seconds on a slow emulator.
             assertEquals(Screen.INTRO, onApp { app, _ -> app.screen })
-            shot("45_intro_early")
             device.click(device.displayWidth / 2, device.displayHeight / 2)
             waitFor("PLAY")
             assertEquals(Screen.MENU, onApp { app, _ -> app.screen })
@@ -1056,6 +1055,9 @@ class GameFlowTest {
             IntroState.played = false
             scenario = ActivityScenario.launch(MainActivity::class.java)
             assertEquals(Screen.INTRO, onApp { app, _ -> app.screen })
+            shot("45_intro_early")
+            pad(1500)
+            shot("46_intro_mid")
             waitFor("PLAY", 20_000)
         }
         // Switched off: a fresh launch goes straight to the menu.
