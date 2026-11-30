@@ -24,7 +24,7 @@ class ExpansionTest {
 
     @Test
     fun contentCountsGrew() {
-        assertEquals(12, Powers.all.size)
+        assertEquals(17, Powers.all.size)
         assertTrue(Skins.all.size >= 20)
         assertEquals(20, Rebirth.MAX)
         assertTrue(Codes.count >= 30)

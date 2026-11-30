@@ -9,6 +9,11 @@ import kotlin.random.Random
 interface WorldListener {
     fun onFoodEaten(snake: Snake) {}
     fun onSnakeDied(snake: Snake, killer: Snake?) {}
+    /** A special pellet ([Pellets] kind) was eaten at (x, y). */
+    fun onSpecialEaten(snake: Snake, kind: Int, x: Float, y: Float) {}
+    fun onThunder(fromX: Float, fromY: Float, toX: Float, toY: Float) {}
+    fun onPhoenix(snake: Snake) {}
+    fun onGoldRush(snake: Snake) {}
 }
 
 /**
@@ -35,6 +40,8 @@ class World(
     val fy = FloatArray(Cfg.FOOD_CAP)
     val fv = FloatArray(Cfg.FOOD_CAP)
     val fcol = IntArray(Cfg.FOOD_CAP)
+    /** [Pellets] kind of each food item (0 = ordinary). */
+    val fkind = ByteArray(Cfg.FOOD_CAP)
     val falive = BooleanArray(Cfg.FOOD_CAP)
     var aliveFood = 0
         private set
@@ -184,7 +191,7 @@ class World(
 
     // ---------------------------------------------------------------- food
 
-    fun addFood(x: Float, y: Float, v: Float, color: Int) {
+    fun addFood(x: Float, y: Float, v: Float, color: Int, kind: Int = 0) {
         val idx = if (freeTop > 0) {
             freeStack[--freeTop]
         } else {
@@ -200,6 +207,7 @@ class World(
         fy[idx] = y
         fv[idx] = v
         fcol[idx] = color
+        fkind[idx] = kind.toByte()
         falive[idx] = true
         aliveFood++
         linkFood(idx)
@@ -234,6 +242,11 @@ class World(
         val d = sqrt(rnd.nextFloat()) * (radius - 60f)
         val cx = cos(a) * d
         val cy = sin(a) * d
+        if (rnd.nextFloat() < Pellets.SPECIAL_CHANCE) {
+            val k = Pellets.pick(rnd.nextFloat())
+            addFood(cx, cy, k.value, k.color, k.id)
+            return
+        }
         val count = 1 + rnd.nextInt(4)
         val base = FOOD_COLORS[rnd.nextInt(FOOD_COLORS.size)]
         for (k in 0 until count) {
@@ -278,7 +291,18 @@ class World(
                     val rr = reach + foodRadius(fv[i])
                     if (dx * dx + dy * dy < rr * rr) {
                         s.mass += fv[i] * worth
+                        val kind = fkind[i].toInt()
+                        val px = fx[i]
+                        val py = fy[i]
                         removeFood(i)
+                        if (kind != Pellets.NORMAL) {
+                            when (kind) {
+                                Pellets.ENERGY -> s.energy = minOf(s.maxEnergy, s.energy + Pellets.ENERGY_GAIN)
+                                Pellets.HASTE -> s.rush = maxOf(s.rush, Pellets.HASTE_TIME)
+                                Pellets.AEGIS -> s.shield = maxOf(s.shield, Pellets.AEGIS_TIME)
+                            }
+                            listener?.onSpecialEaten(s, kind, px, py)
+                        }
                         listener?.onFoodEaten(s)
                     }
                     i = next
@@ -426,6 +450,8 @@ class World(
             }
         }
 
+        casts(n, dt)
+
         for (i in 0 until n) {
             val s = snakes[i]
             if (!s.alive) {
@@ -470,7 +496,7 @@ class World(
         collisions(n)
 
         for (i in 0 until n) {
-            if (killer[i] != NONE) kill(i, killer[i])
+            if (killer[i] != NONE && !phoenixRescue(snakes[i])) kill(i, killer[i])
         }
 
         var budget = 6
@@ -520,6 +546,116 @@ class World(
                 if (killer[i] != NONE) break
             }
         }
+    }
+
+    /** Thunder, Gold Rush and Siphon: powers that reach other snakes or the pellets around them. */
+    private fun casts(n: Int, dt: Float) {
+        for (i in 0 until n) {
+            val s = snakes[i]
+            if (!s.alive) {
+                s.castThunder = false
+                s.castGold = false
+                continue
+            }
+            if (s.castGold) {
+                s.castGold = false
+                val ring = 130f + s.radius * 2f
+                for (k in 0 until Cfg.GOLD_RUSH_COUNT) {
+                    val a = k * TWO_PI / Cfg.GOLD_RUSH_COUNT
+                    var px = s.xs[0] + cos(a) * ring
+                    var py = s.ys[0] + sin(a) * ring
+                    val d = sqrt(px * px + py * py)
+                    val lim = radius - 60f
+                    if (d > lim) {
+                        px *= lim / d
+                        py *= lim / d
+                    }
+                    addFood(px, py, 10f, Pellets.kind(Pellets.GOLD).color, Pellets.GOLD)
+                }
+                listener?.onGoldRush(s)
+            }
+            if (s.castThunder) {
+                s.castThunder = false
+                strike(s, n)
+            }
+            if (s.siphon > 0f) {
+                val r2 = Cfg.SIPHON_RADIUS * Cfg.SIPHON_RADIUS
+                for (j in 0 until n) {
+                    val o = snakes[j]
+                    if (j == i || !o.alive || o.shield > 0f || o.ghost > 0f || o.grace > 0f) continue
+                    val dx = o.xs[0] - s.xs[0]
+                    val dy = o.ys[0] - s.ys[0]
+                    if (dx * dx + dy * dy > r2) continue
+                    val take = minOf(Cfg.SIPHON_RATE * dt, o.mass - Cfg.START_MASS)
+                    if (take > 0f) {
+                        o.mass -= take
+                        s.mass += take
+                    }
+                }
+            }
+        }
+    }
+
+    /** Thunder: hits the nearest rivals in range. They lose mass as pellets and are stunned. */
+    private fun strike(s: Snake, n: Int) {
+        val r2 = Cfg.THUNDER_RANGE * Cfg.THUNDER_RANGE
+        var hits = 0
+        val used = BooleanArray(n)
+        while (hits < Cfg.THUNDER_TARGETS) {
+            var best = -1
+            var bestD = r2
+            for (j in 0 until n) {
+                val o = snakes[j]
+                if (o === s || used[j] || !o.alive || o.shield > 0f || o.ghost > 0f || o.grace > 0f) continue
+                val dx = o.xs[0] - s.xs[0]
+                val dy = o.ys[0] - s.ys[0]
+                val d = dx * dx + dy * dy
+                if (d < bestD) {
+                    bestD = d
+                    best = j
+                }
+            }
+            if (best < 0) break
+            used[best] = true
+            hits++
+            val o = snakes[best]
+            val lost = (o.mass * Cfg.THUNDER_STEAL).coerceAtMost(o.mass - Cfg.START_MASS)
+            if (lost > 0f) {
+                o.mass -= lost
+                val pieces = 6
+                for (k in 0 until pieces) {
+                    addFood(
+                        o.xs[0] + (rnd.nextFloat() - 0.5f) * 120f,
+                        o.ys[0] + (rnd.nextFloat() - 0.5f) * 120f,
+                        (lost / pieces).coerceIn(1f, 14f),
+                        o.headColor,
+                    )
+                }
+            }
+            o.slow = maxOf(o.slow, 1.5f)
+            listener?.onThunder(s.xs[0], s.ys[0], o.xs[0], o.ys[0])
+        }
+    }
+
+    /** Phoenix: a deadly hit is cancelled once. Returns true if the snake was saved. */
+    private fun phoenixRescue(s: Snake): Boolean {
+        if (!s.alive || s.phoenix <= 0f) return false
+        s.phoenix = 0f
+        s.shield = maxOf(s.shield, Cfg.PHOENIX_SHIELD)
+        s.grace = maxOf(s.grace, Cfg.PHOENIX_SHIELD)
+        val lim = radius - 140f
+        val d = sqrt(s.xs[0] * s.xs[0] + s.ys[0] * s.ys[0])
+        if (d > lim && d > 0f) {
+            // Back inside the wall: the whole body shifts with the head.
+            val dx = s.xs[0] * (lim / d - 1f)
+            val dy = s.ys[0] * (lim / d - 1f)
+            for (k in 0 until s.n) {
+                s.xs[k] += dx
+                s.ys[k] += dy
+            }
+        }
+        listener?.onPhoenix(s)
+        return true
     }
 
     private fun kill(i: Int, k: Int) {

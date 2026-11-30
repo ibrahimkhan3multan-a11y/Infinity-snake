@@ -73,6 +73,8 @@ class Settings(context: Context) {
     var gameMode by mutableStateOf(sp.getInt("game_mode", 0).coerceIn(0, 3))
         private set
     /** Tilted 3D camera instead of the flat top-down view. */
+    var cinematicIntro by mutableStateOf(sp.getBoolean("cinematic_intro", true))
+    fun updateCinematicIntro(v: Boolean) { cinematicIntro = v; sp.edit().putBoolean("cinematic_intro", v).apply() }
     var view3d by mutableStateOf(sp.getBoolean("view3d", false))
         private set
     var arenaSize by mutableStateOf(sp.getInt("arena_size", 1).coerceIn(0, Cfg.ARENA_SIZES.size - 1))

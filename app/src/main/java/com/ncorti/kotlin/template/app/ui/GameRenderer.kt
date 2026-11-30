@@ -9,6 +9,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.nativeCanvas
 import com.ncorti.kotlin.template.app.GameSession
 import com.ncorti.kotlin.template.app.game.Cfg
+import com.ncorti.kotlin.template.app.game.Pellets
 import com.ncorti.kotlin.template.app.game.foodRadius
 import kotlin.math.cos
 import kotlin.math.sin
@@ -37,6 +38,83 @@ class GameRenderer {
     private val src3d = FloatArray(8)
     private val dst3d = FloatArray(8)
     private val proj = android.graphics.Matrix()
+
+    /** Rare pellets: bigger, glowing and with their own shape so they stand out from afar. */
+    private fun DrawScope.drawSpecialPellet(kind: Int, x: Float, y: Float, zoom: Float, time: Float, quality: Int, i: Int) {
+        val k = Pellets.kind(kind)
+        val col = Color(k.color)
+        val hi = Color(k.color2)
+        val pulse = 1f + 0.1f * sin(time * 4f + i)
+        val base = when (kind) {
+            Pellets.COSMIC -> 17f
+            Pellets.DIAMOND -> 13f
+            Pellets.GOLD -> 11f
+            else -> 9.5f
+        } * zoom * pulse
+        drawCircle(col.copy(alpha = 0.16f), base * 3.2f, Offset(x, y))
+        if (quality >= 1) drawCircle(col.copy(alpha = 0.28f), base * 2f, Offset(x, y))
+        when (kind) {
+            Pellets.DIAMOND -> {
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(x, y - base * 1.25f)
+                    lineTo(x + base, y)
+                    lineTo(x, y + base * 1.25f)
+                    lineTo(x - base, y)
+                    close()
+                }
+                drawPath(p, col)
+                drawLine(hi, Offset(x - base, y), Offset(x + base, y), 1.5f)
+                drawLine(hi.copy(alpha = 0.7f), Offset(x, y - base * 1.25f), Offset(x - base * 0.35f, y), 1.5f)
+            }
+            Pellets.COSMIC -> {
+                drawCircle(Color(k.color2), base)
+                drawCircle(col, base * 0.72f)
+                drawCircle(Color.White, base * 0.28f)
+                val a = time * 2.5f + i
+                val ox = cos(a) * base * 1.7f
+                val oy = sin(a) * base * 0.7f
+                drawCircle(Color.White, base * 0.22f, Offset(x + ox, y + oy))
+                drawCircle(hi, base * 1.6f, Offset(x, y), style = Stroke(1.6f))
+            }
+            Pellets.ENERGY -> {
+                drawCircle(col, base)
+                val p = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(x + base * 0.2f, y - base * 0.8f)
+                    lineTo(x - base * 0.45f, y + base * 0.1f)
+                    lineTo(x + base * 0.05f, y + base * 0.1f)
+                    lineTo(x - base * 0.2f, y + base * 0.8f)
+                    lineTo(x + base * 0.5f, y - base * 0.15f)
+                    lineTo(x, y - base * 0.15f)
+                    close()
+                }
+                drawPath(p, Color.White)
+            }
+            Pellets.HASTE -> {
+                drawCircle(col, base)
+                for (n in 0..1) {
+                    val dx = (n - 0.5f) * base * 0.8f
+                    drawLine(Color.White, Offset(x + dx - base * 0.25f, y - base * 0.5f), Offset(x + dx + base * 0.25f, y), 2.2f)
+                    drawLine(Color.White, Offset(x + dx + base * 0.25f, y), Offset(x + dx - base * 0.25f, y + base * 0.5f), 2.2f)
+                }
+            }
+            Pellets.AEGIS -> {
+                drawCircle(col.copy(alpha = 0.35f), base)
+                drawCircle(col, base, Offset(x, y), style = Stroke(3f))
+                drawCircle(hi, base * 0.45f, Offset(x, y))
+            }
+            else -> { // Gold and Coin pellets
+                drawCircle(col, base)
+                drawCircle(hi, base * 0.72f)
+                drawCircle(col, base * 0.42f, Offset(x, y), style = Stroke(base * 0.16f))
+            }
+        }
+        if (quality >= 2) {
+            val ray = base * (2.2f + 0.7f * sin(time * 6f + i))
+            drawLine(Color.White.copy(alpha = 0.6f), Offset(x - ray, y), Offset(x + ray, y), 1.3f)
+            drawLine(Color.White.copy(alpha = 0.6f), Offset(x, y - ray), Offset(x, y + ray), 1.3f)
+        }
+        drawCircle(Color.White.copy(alpha = 0.6f), base * 0.2f, Offset(x - base * 0.3f, y - base * 0.3f))
+    }
 
     fun draw(ds: DrawScope, s: GameSession, quality: Int) {
         val w = ds.size.width
@@ -240,6 +318,11 @@ class GameRenderer {
                 val x = ox + world.fx[i] * zoom
                 val y = oy + world.fy[i] * zoom
                 if (x < -m || x > w + m || y < -m || y > h + m) continue
+                val kind = world.fkind[i].toInt()
+                if (kind != 0) {
+                    drawSpecialPellet(kind, x, y, zoom, time, quality, i)
+                    continue
+                }
                 val v = world.fv[i]
                 var rad = foodRadius(v) * zoom
                 if (quality >= 1) rad *= 1f + 0.12f * sin(time * 4f + i)
@@ -330,6 +413,18 @@ if (sn.boostActive && quality >= 1) drawCircle(head.copy(alpha = 0.25f), r * 2.6
                     val pr = (60f + 30f * sin(time * 5f)) * zoom + r * 2f
                     drawCircle(Color(0xFF7AA8FF).copy(alpha = 0.5f), pr, Offset(hx, hy), style = Stroke(2.5f))
                     drawCircle(Color(0xFF7AA8FF).copy(alpha = 0.18f), pr * 1.5f, Offset(hx, hy), style = Stroke(2f))
+                }
+                if (sn.siphon > 0f) {
+                    val sr = Cfg.SIPHON_RADIUS * zoom
+                    val ph = (time * 1.5f) % 1f
+                    drawCircle(Color(0xFFB0FF3D).copy(alpha = 0.07f), sr, Offset(hx, hy))
+                    drawCircle(Color(0xFFB0FF3D).copy(alpha = 0.6f), sr, Offset(hx, hy), style = Stroke(2.5f))
+                    drawCircle(Color(0xFFB0FF3D).copy(alpha = 0.5f * ph), sr * (1f - ph), Offset(hx, hy), style = Stroke(2f))
+                }
+                if (sn.phoenix > 0f) {
+                    val fl = 0.6f + 0.4f * sin(time * 9f)
+                    drawCircle(Color(0xFFFF7A1A).copy(alpha = 0.10f * fl), r * 2.8f, Offset(hx, hy))
+                    drawCircle(Color(0xFFFFC04D).copy(alpha = 0.75f * fl), r * 2.1f, Offset(hx, hy), style = Stroke(2f))
                 }
                 if (sn.shield > 0f) {
                     val flicker = if (sn.shield < 1.5f && ((time * 10f).toInt() and 1) == 0) 0.35f else 1f

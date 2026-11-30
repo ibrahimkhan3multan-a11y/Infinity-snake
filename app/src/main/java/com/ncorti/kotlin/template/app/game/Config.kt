@@ -29,6 +29,14 @@ object Cfg {
     const val WARP_DISTANCE = 520f
     const val DASH_MULT = 1.5f
     const val VACUUM_REACH = 420f
+    const val SIPHON_RADIUS = 300f
+    const val SIPHON_RATE = 7f          // mass per second taken from each rival in range
+    const val THUNDER_RANGE = 650f
+    const val THUNDER_STEAL = 0.3f      // share of a struck rival's mass
+    const val THUNDER_TARGETS = 3
+    const val GOLD_RUSH_COUNT = 12
+    const val BLOOM_FRACTION = 0.2f
+    const val PHOENIX_SHIELD = 2.5f
     const val TURN_RATE = 6f
     const val BASE_RADIUS = 6f
     const val MAX_RADIUS = 26f

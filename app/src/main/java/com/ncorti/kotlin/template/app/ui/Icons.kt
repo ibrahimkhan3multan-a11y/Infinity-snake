@@ -17,7 +17,7 @@ import androidx.compose.ui.unit.Dp
 import kotlin.math.cos
 import kotlin.math.sin
 
-enum class Ico { SHIELD, MAGNET, BOLT, COIN, BAG, SNAKE, PLAY, CROWN, TROPHY, TARGET, CHEVRONS, STAR, SNOW, REFILL, LOCK, GHOST, TITAN, WARP, CLOCK }
+enum class Ico { SHIELD, MAGNET, BOLT, COIN, BAG, SNAKE, PLAY, CROWN, TROPHY, TARGET, CHEVRONS, STAR, SNOW, REFILL, LOCK, GHOST, TITAN, WARP, CLOCK, PHOENIX, THUNDER, BLOOM, SIPHON }
 
 /** Small vector icons drawn with Canvas, so the whole UI shares one crisp, tintable icon set. */
 @Composable
@@ -214,6 +214,49 @@ fun DrawScope.drawIco(kind: Ico, tint: Color) {
             }
             drawLine(tint.copy(alpha = 0.6f), Offset(0.78f * w, 0.5f * h), Offset(0.95f * w, 0.5f * h), sw, StrokeCap.Round)
         }
+        Ico.PHOENIX -> {
+            val p = Path().apply {
+                moveTo(0.5f * w, 0.04f * h)
+                cubicTo(0.86f * w, 0.36f * h, 0.9f * w, 0.7f * h, 0.5f * w, 0.96f * h)
+                cubicTo(0.1f * w, 0.7f * h, 0.14f * w, 0.36f * h, 0.5f * w, 0.04f * h)
+                close()
+            }
+            drawPath(p, tint.copy(alpha = 0.3f))
+            drawPath(p, tint, style = Stroke(sw, join = StrokeJoin.Round))
+            val q = Path().apply {
+                moveTo(0.5f * w, 0.46f * h)
+                cubicTo(0.66f * w, 0.64f * h, 0.62f * w, 0.84f * h, 0.5f * w, 0.88f * h)
+                cubicTo(0.38f * w, 0.84f * h, 0.34f * w, 0.64f * h, 0.5f * w, 0.46f * h)
+                close()
+            }
+            drawPath(q, tint)
+        }
+        Ico.THUNDER -> {
+            drawCircle(tint, w * 0.44f, style = Stroke(sw * 0.8f))
+            val p = Path().apply {
+                moveTo(0.56f * w, 0.18f * h)
+                lineTo(0.3f * w, 0.54f * h)
+                lineTo(0.5f * w, 0.54f * h)
+                lineTo(0.44f * w, 0.82f * h)
+                lineTo(0.72f * w, 0.42f * h)
+                lineTo(0.52f * w, 0.42f * h)
+                close()
+            }
+            drawPath(p, tint)
+        }
+        Ico.BLOOM -> {
+            for (k in 0 until 6) {
+                val a = k * 1.0471976f
+                drawCircle(tint.copy(alpha = 0.55f), w * 0.17f, Offset(w * (0.5f + 0.26f * cos(a)), h * (0.5f + 0.26f * sin(a))))
+            }
+            drawCircle(tint, w * 0.14f, Offset(w * 0.5f, h * 0.5f))
+        }
+        Ico.SIPHON -> {
+            drawCircle(tint, w * 0.44f, style = Stroke(sw * 0.7f))
+            drawCircle(tint.copy(alpha = 0.6f), w * 0.26f, style = Stroke(sw * 0.7f))
+            drawCircle(tint, w * 0.09f)
+            drawLine(tint, Offset(0.5f * w, 0.5f * h), Offset(0.92f * w, 0.18f * h), sw * 0.8f, StrokeCap.Round)
+        }
         Ico.CLOCK -> {
             drawCircle(tint, w * 0.42f, style = Stroke(sw))
             drawLine(tint, Offset(0.5f * w, 0.5f * h), Offset(0.5f * w, 0.22f * h), sw, StrokeCap.Round)
@@ -248,5 +291,10 @@ fun powerIcon(id: String): Ico = when (id) {
     "titan" -> Ico.TITAN
     "warp" -> Ico.WARP
     "timewarp" -> Ico.CLOCK
+    "phoenix" -> Ico.PHOENIX
+    "thunder" -> Ico.THUNDER
+    "goldrush" -> Ico.COIN
+    "bloom" -> Ico.BLOOM
+    "siphon" -> Ico.SIPHON
     else -> Ico.CHEVRONS
 }

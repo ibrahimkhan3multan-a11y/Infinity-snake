@@ -12,6 +12,7 @@ import com.ncorti.kotlin.template.app.game.Cfg
 import com.ncorti.kotlin.template.app.game.GameMode
 import com.ncorti.kotlin.template.app.game.PI_F
 import com.ncorti.kotlin.template.app.game.Particles
+import com.ncorti.kotlin.template.app.game.Pellets
 import com.ncorti.kotlin.template.app.game.Power
 import com.ncorti.kotlin.template.app.game.PowerState
 import com.ncorti.kotlin.template.app.game.Powers
@@ -77,6 +78,9 @@ class JoystickState {
     var active by mutableStateOf(false)
     var knob by mutableStateOf(Offset.Zero)
 }
+
+/** How long the fly-in at the start of a match lasts, in seconds. */
+const val ENTRY_TIME = 2.8f
 
 /**
  * One run of the game: the world plus camera, particles, HUD values and game-over bookkeeping.
@@ -596,6 +600,8 @@ class GameSession(
         over = false
         result = null
         camInit = false
+        entryT = ENTRY_TIME * 0.5f
+        entryTitle = false
     }
 
     /** Online: bring the local player back into the same running arena (host) or ask the host (guest). */
@@ -633,9 +639,29 @@ class GameSession(
         room?.client?.close()
     }
 
+    /** Seconds into the fly-in at the start of a life (ENTRY_TIME = finished). Drives the overlay and the camera swoop. */
+    var entryT by mutableFloatStateOf(0f)
+        private set
+    /** The arena-name card and GO! only play for a fresh match, not for a respawn. */
+    var entryTitle = true
+        private set
+
     private fun updateCamera(dt: Float, p: Snake) {
         val minDim = minOf(viewW, viewH)
-        val targetZoom = minDim / (400f + 12f * sqrt(p.mass))
+        if (entryT < ENTRY_TIME && !paused && viewW > 0f) {
+            val before = entryT
+            entryT = minOf(ENTRY_TIME, entryT + dt)
+            val go = ENTRY_TIME * 0.78f
+            if (entryTitle && before < go && entryT >= go && p.alive) {
+                addFx(1, p.xs[0], p.ys[0], 0f, 0f, 0.9f, 0xFF2DE2E6.toInt(), 420f)
+                addFx(1, p.xs[0], p.ys[0], 0f, 0f, 1.2f, 0xFFFF3DAA.toInt(), 620f)
+                particles.burst(p.xs[0], p.ys[0], p.headColor, 36, 320f, 5f, rnd)
+                app.vibrate(30)
+            }
+        }
+        val q = (entryT / ENTRY_TIME).coerceIn(0f, 1f)
+        val swoop = 1f - (1f - q) * (1f - q) * (1f - q)
+        val targetZoom = minDim / (400f + 12f * sqrt(p.mass)) * (0.4f + 0.6f * swoop)
         if (!camInit) {
             camInit = true
             zoom = targetZoom
@@ -797,6 +823,68 @@ class GameSession(
             particles.burst(snake.xs[0], snake.ys[0], snake.headColor, 2, 90f, 3f, rnd)
         }
         app.audio.playEat()
+    }
+
+    override fun onSpecialEaten(snake: Snake, kind: Int, x: Float, y: Float) {
+        val k = Pellets.kind(kind)
+        val near = snake.isPlayer || run {
+            val dx = x - world.player.xs[0]
+            val dy = y - world.player.ys[0]
+            dx * dx + dy * dy < 700f * 700f
+        }
+        if (near && settings.quality > 0) {
+            val n = if (kind == Pellets.COSMIC) 46 else if (kind == Pellets.DIAMOND) 30 else 18
+            particles.burst(x, y, k.color, n, 240f, 5f, rnd)
+            particles.burst(x, y, k.color2, n / 2, 160f, 3.5f, rnd)
+            addFx(1, x, y, 0f, 0f, 0.5f, k.color, if (kind == Pellets.COSMIC) 360f else 200f)
+        }
+        if (!snake.isPlayer) return
+        when (kind) {
+            Pellets.COIN -> {
+                killBonusCoins += Pellets.COIN_BONUS
+                showBanner("Coin pellet!  +${Pellets.COIN_BONUS} coins")
+            }
+            Pellets.GOLD -> showBanner("Gold pellet!  +${k.value.toInt()}")
+            Pellets.DIAMOND -> showBanner("Diamond!  +${k.value.toInt()}")
+            Pellets.COSMIC -> {
+                showBanner("COSMIC CORE!  +${k.value.toInt()}")
+                shakeTime = maxOf(shakeTime, 0.25f)
+            }
+            Pellets.ENERGY -> showBanner("Energy cell: boost refilled")
+            Pellets.HASTE -> showBanner("Haste orb!")
+            Pellets.AEGIS -> showBanner("Aegis orb: shielded")
+        }
+        if (kind == Pellets.GOLD || kind == Pellets.DIAMOND || kind == Pellets.COSMIC || kind == Pellets.COIN) app.audio.play(Sfx.KILL)
+    }
+
+    private fun showBanner(text: String) {
+        banner = text
+        bannerTimer = 2f
+    }
+
+    override fun onThunder(fromX: Float, fromY: Float, toX: Float, toY: Float) {
+        addFx(3, fromX, fromY, toX, toY, 0.45f, 0xFFFFF176.toInt(), 0f)
+        if (settings.quality > 0) particles.burst(toX, toY, 0xFFFFF176.toInt(), 22, 320f, 5f, rnd)
+        shakeTime = maxOf(shakeTime, 0.3f)
+        app.audio.playBoom()
+    }
+
+    override fun onGoldRush(snake: Snake) {
+        if (settings.quality > 0) particles.burst(snake.xs[0], snake.ys[0], 0xFFFFD700.toInt(), 30, 300f, 5f, rnd)
+        addFx(1, snake.xs[0], snake.ys[0], 0f, 0f, 0.6f, 0xFFFFD700.toInt(), 300f)
+    }
+
+    override fun onPhoenix(snake: Snake) {
+        val fire = intArrayOf(0xFFFF7A1A.toInt(), 0xFFFFC04D.toInt(), 0xFFFF3D3D.toInt())
+        if (settings.quality > 0 || snake.isPlayer) {
+            for (c in fire) particles.burst(snake.xs[0], snake.ys[0], c, 24, 340f, 6f, rnd)
+        }
+        addFx(1, snake.xs[0], snake.ys[0], 0f, 0f, 0.7f, fire[1], 380f)
+        if (snake.isPlayer) {
+            showBanner("PHOENIX! You rise again")
+            shakeTime = maxOf(shakeTime, 0.3f)
+            app.vibrate(40)
+        }
     }
 
     override fun onSnakeDied(snake: Snake, killer: Snake?) {

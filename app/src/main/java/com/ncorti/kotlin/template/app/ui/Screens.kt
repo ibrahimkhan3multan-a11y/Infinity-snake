@@ -45,6 +45,7 @@ fun SettingsScreen(app: AppState) {
                 SwitchRow("Music", s.music) { app.setMusic(it) }
                 SwitchRow("Vibration", s.vibration) { s.updateVibration(it) }
                 SwitchRow("Deadly arena walls", s.walls) { s.updateWalls(it) }
+                SwitchRow("Cinematic intro", s.cinematicIntro) { s.updateCinematicIntro(it) }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Card {
@@ -195,6 +196,7 @@ fun HowToScreen(app: AppState) {
         val tips = listOf(
             "STEER" to "Drag the on-screen joystick (bottom left): your snake turns the way you push it. In Settings you can switch to touch-and-drag, where the snake turns toward your finger anywhere on screen. On a keyboard use A/D or the arrow keys; with a mouse, just point.",
             "EAT" to "Glowing food makes you grow and raises your score. Bigger snakes turn a little slower.",
+            "SPECIAL PELLETS" to "Rare glowing pellets are worth far more: Gold (20), Diamond (50) and the Cosmic Core (120). Energy cells refill boost, Haste orbs give a speed burst, Aegis orbs a short shield, and Coin pellets give 5 coins.",
             "BOOST" to "Hold the BOOST button (or Space) to speed up. Boost uses its own energy ring and never costs you length or pellets. The ring refills when you let go. Upgrade the Boost Tank in the Shop for a longer boost.",
             "SURVIVE" to "Crash your head into another snake's body, or into the arena wall if walls are deadly, and you're out. Head-to-head, the lighter snake loses.",
             "CUT THEM OFF" to "Eliminated snakes explode into food. Circle a rival, let them hit you, and collect the feast.",

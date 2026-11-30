@@ -18,7 +18,12 @@ import com.ncorti.kotlin.template.app.net.Protocol
 import com.ncorti.kotlin.template.app.net.RelayClient
 import org.json.JSONObject
 
-enum class Screen { MENU, PLAYING, SKINS, SHOP, SETTINGS, HOWTO, ONLINE, QUESTS, CODES, TESTER, REBIRTH, BACKUP, MODES, LAB, FX }
+/** Process-wide: the launch intro plays once per app process, not on every activity recreation. */
+object IntroState {
+    @Volatile var played = false
+}
+
+enum class Screen { INTRO, MENU, PLAYING, SKINS, SHOP, SETTINGS, HOWTO, ONLINE, QUESTS, CODES, TESTER, REBIRTH, BACKUP, MODES, LAB, FX }
 
 /**
  * Process-wide UI state. The activity handles configuration changes itself (see the manifest), so
@@ -29,7 +34,7 @@ class AppState(
     val audio: AudioEngine,
     private val haptics: Haptics,
 ) {
-    var screen by mutableStateOf(Screen.MENU)
+    var screen by mutableStateOf(if (settings.cinematicIntro && !IntroState.played) Screen.INTRO else Screen.MENU)
         private set
     var session by mutableStateOf<GameSession?>(null)
 
@@ -235,6 +240,12 @@ class AppState(
     }
 
     /** Back button on the secondary screens. */
+    /** Ends the launch intro (it finished or the player tapped to skip). */
+    fun finishIntro() {
+        IntroState.played = true
+        if (screen == Screen.INTRO) screen = Screen.MENU
+    }
+
     fun back() {
         if (screen != Screen.MENU && screen != Screen.PLAYING) screen = Screen.MENU
     }

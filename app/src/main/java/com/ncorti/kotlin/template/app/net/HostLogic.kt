@@ -177,7 +177,8 @@ class HostLogic(private val world: World, private val link: NetLink) {
                     .put(s.shield > 0f).put(s.magnet > 0f).put(s.overdrive > 0f).put(s.freeze > 0f).put(s.slow > 0f)
                     .put(s.feast > 0f).put(s.dash > 0f || s.rush > 0f).put(s.vacuum > 0f)
                     .put(if (s.alive) Protocol.packBody(s) else JSONArray())
-                    .put(s.ghost > 0f).put(s.titan > 0f).put(s.timewarp > 0f),
+                    .put(s.ghost > 0f).put(s.titan > 0f).put(s.timewarp > 0f)
+                    .put(s.siphon > 0f).put(s.phoenix > 0f),
             )
         }
         val pw = JSONArray()
@@ -216,7 +217,7 @@ class HostLogic(private val world: World, private val link: NetLink) {
                 val dy = world.fy[i] - cy
                 if (dx * dx + dy * dy > Protocol.FOOD_RANGE_SQ) continue
                 fd.put(Math.round(world.fx[i])).put(Math.round(world.fy[i]))
-                    .put(Math.round(world.fv[i] * 10f) / 10.0).put(world.fcol[i])
+                    .put(Math.round(world.fv[i] * 10f) / 10.0).put(world.fcol[i]).put(world.fkind[i].toInt())
             }
             m.put("fd", fd)
         }

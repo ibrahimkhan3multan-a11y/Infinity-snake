@@ -248,4 +248,22 @@ class NetTest {
         assertTrue(sawBombs)
         assertTrue(booms > 0)
     }
+
+    @Test
+    fun guestSeesSpecialPelletKindsAndNewPowerEffects() {
+        val r = Room(bots = 0)
+        r.run(1f)
+        val me = r.remote
+        r.hostWorld.addFood(me.xs[0] + 300f, me.ys[0], 50f, 0xFF5CE1FF.toInt(), Pellets.DIAMOND)
+        me.siphon = 5f
+        me.phoenix = 5f
+        r.run(0.7f)
+        var diamonds = 0
+        for (i in 0 until Cfg.FOOD_CAP) {
+            if (r.guestWorld.falive[i] && r.guestWorld.fkind[i].toInt() == Pellets.DIAMOND) diamonds++
+        }
+        assertTrue("guest sees a diamond pellet", diamonds >= 1)
+        assertTrue(r.guestWorld.player.siphon > 0f)
+        assertTrue(r.guestWorld.player.phoenix > 0f)
+    }
 }

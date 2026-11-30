@@ -26,6 +26,8 @@ class PowerState {
         Powers.GHOST.id -> s.ghost
         Powers.TITAN.id -> s.titan
         Powers.TIMEWARP.id -> s.timewarp
+        Powers.PHOENIX.id -> s.phoenix
+        Powers.SIPHON.id -> s.siphon
         else -> 0f
     }
 
@@ -55,8 +57,14 @@ class PowerState {
             Powers.GHOST.id -> s.ghost = dur
             Powers.TITAN.id -> s.titan = dur
             Powers.TIMEWARP.id -> s.timewarp = dur
+            Powers.PHOENIX.id -> s.phoenix = dur
+            Powers.SIPHON.id -> s.siphon = dur
+            Powers.THUNDER.id -> s.castThunder = true
+            Powers.GOLDRUSH.id -> s.castGold = true
+            Powers.BLOOM.id -> s.mass += maxOf(8f, s.mass * Cfg.BLOOM_FRACTION)
             Powers.WARP.id -> s.warp(Cfg.WARP_DISTANCE, warpLimit)
-            else -> s.energy = s.maxEnergy
+            Powers.RECHARGE.id -> s.energy = s.maxEnergy
+            else -> {}
         }
         wait[Powers.all.indexOf(p)] = if (noCooldown) 0f else dur + p.cooldown(level)
         return true

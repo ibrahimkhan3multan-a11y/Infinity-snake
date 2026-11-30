@@ -1020,4 +1020,71 @@ class GameFlowTest {
         assertTrue("a preview is still shown", waitForAnyScrolling(10_000, "Fire Dragon"))
         onApp { app, _ -> app.settings.updateAiSkins(false) }
     }
+
+    @Test
+    fun launchIntroPlaysThenTapSkipsToTheMenu() {
+        IntroState.played = false
+        scenario.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        pad(1200)
+        assertFalse("the intro is on screen, not the menu", device.hasObject(By.text("PLAY")))
+        assertEquals(Screen.INTRO, onApp { app, _ -> app.screen })
+        shot("45_intro_early")
+        pad(1800)
+        shot("46_intro_mid")
+        device.click(device.displayWidth / 2, device.displayHeight / 2)
+        waitFor("PLAY")
+        assertEquals(Screen.MENU, onApp { app, _ -> app.screen })
+        assertTrue(IntroState.played)
+    }
+
+    @Test
+    fun launchIntroRunsToTheEndByItselfAndCanBeSwitchedOff() {
+        IntroState.played = false
+        scenario.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor("PLAY", 20_000)
+        // Switched off: a fresh launch goes straight to the menu.
+        onApp { app, _ -> app.settings.updateCinematicIntro(false) }
+        IntroState.played = false
+        scenario.close()
+        scenario = ActivityScenario.launch(MainActivity::class.java)
+        waitFor("PLAY", 3_000)
+        onApp { app, _ -> app.settings.updateCinematicIntro(true) }
+    }
+
+    @Test
+    fun matchStartFlyInPlaysOutAndLeavesTheGamePlayable() {
+        startArena()
+        shot("47_match_entry")
+        val deadline = System.currentTimeMillis() + 8_000
+        while (System.currentTimeMillis() < deadline && onApp { app, _ -> app.session!!.entryT } < ENTRY_TIME) pad(100)
+        assertEquals(ENTRY_TIME, onApp { app, _ -> app.session!!.entryT }, 0.001f)
+        assertTrue("player alive after the fly-in", onApp { app, _ -> app.session!!.world.player.alive })
+        shot("48_match_entry_done")
+    }
+
+    @Test
+    fun shopListsTheNewPowers() {
+        click("SHOP")
+        for (name in listOf("Phoenix", "Thunder", "Gold Rush", "Bloom", "Siphon")) {
+            assertTrue("$name card", waitForAnyScrolling(20_000, name))
+        }
+    }
+
+    @Test
+    fun specialPelletsShowUpOnTheMapAndRenderWithoutCrashing() {
+        startSolo()
+        onApp { app, _ ->
+            val w = app.session!!.world
+            val p = w.player
+            val kinds = com.ncorti.kotlin.template.app.game.Pellets.all
+            for ((i, k) in kinds.withIndex().drop(1)) {
+                w.addFood(p.xs[0] + 80f + i * 45f, p.ys[0] + 60f, k.value, k.color, k.id)
+            }
+        }
+        pad(600)
+        shot("49_special_pellets")
+        assertTrue(onApp { app, _ -> app.session!!.world.player.alive })
+    }
 }

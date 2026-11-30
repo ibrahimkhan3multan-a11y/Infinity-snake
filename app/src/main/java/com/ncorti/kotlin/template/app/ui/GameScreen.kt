@@ -300,7 +300,7 @@ fun GameScreen(app: AppState, session: GameSession) {
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.End,
             ) {
-                // Up to six buttons per row, so a full set of twelve stays on screen.
+                // Up to six buttons per row, so a full set stays on screen.
                 owned.chunked(6).forEach { row ->
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
                         row.forEach { power -> PowerButton(session, power) }
@@ -308,6 +308,7 @@ fun GameScreen(app: AppState, session: GameSession) {
                 }
             }
             BoostButton(session, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 4.dp))
+            EntryOverlay(session)
         }
 
         // ---------------------------------------------------------------- overlays

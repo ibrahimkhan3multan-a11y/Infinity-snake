@@ -96,8 +96,34 @@ object Powers {
         140, 4f, 9f, 60f, 32f,
     )
 
+    val PHOENIX = Power(
+        "phoenix", "Phoenix",
+        "A second life: while it is ready, the next deadly hit doesn't kill you. You rise again with a short shield.",
+        150, 15f, 30f, 70f, 40f,
+    )
+    val THUNDER = Power(
+        "thunder", "Thunder",
+        "Lightning strikes the 3 nearest rivals: each loses 30% of their length as pellets and is stunned. Instant: only the cooldown matters.",
+        130, 0f, 0f, 45f, 22f,
+    )
+    val GOLDRUSH = Power(
+        "goldrush", "Gold Rush",
+        "Showers a ring of Gold Pellets around you, each worth 10 pellets. Instant: only the cooldown matters.",
+        120, 0f, 0f, 40f, 18f,
+    )
+    val BLOOM = Power(
+        "bloom", "Bloom",
+        "Instantly grow by 20% of your length (at least 8). Instant: only the cooldown matters.",
+        95, 0f, 0f, 50f, 22f,
+    )
+    val SIPHON = Power(
+        "siphon", "Siphon",
+        "Drains length from every rival close to you and adds it to yours while it lasts.",
+        160, 5f, 10f, 55f, 30f,
+    )
+
     // New powers are appended: guests identify powers by their index in this list.
-    val all: List<Power> = listOf(SHIELD, MAGNET, OVERDRIVE, FREEZE, RECHARGE, FEAST, DASH, VACUUM, GHOST, TITAN, WARP, TIMEWARP)
+    val all: List<Power> = listOf(SHIELD, MAGNET, OVERDRIVE, FREEZE, RECHARGE, FEAST, DASH, VACUUM, GHOST, TITAN, WARP, TIMEWARP, PHOENIX, THUNDER, GOLDRUSH, BLOOM, SIPHON)
     val inGame: List<Power> = all
 
     fun byId(id: String): Power? = all.firstOrNull { it.id == id }

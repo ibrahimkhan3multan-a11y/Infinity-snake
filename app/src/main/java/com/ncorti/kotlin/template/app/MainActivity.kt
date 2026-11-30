@@ -29,6 +29,7 @@ import com.ncorti.kotlin.template.app.ui.OnlineScreen
 import com.ncorti.kotlin.template.app.ui.QuestsScreen
 import com.ncorti.kotlin.template.app.ui.RebirthScreen
 import com.ncorti.kotlin.template.app.ui.BackupScreen
+import com.ncorti.kotlin.template.app.ui.IntroScreen
 import com.ncorti.kotlin.template.app.ui.ModMenu
 import com.ncorti.kotlin.template.app.ui.SettingsScreen
 import com.ncorti.kotlin.template.app.ui.ShopScreen
@@ -95,6 +96,7 @@ private fun Root(app: AppState) {
         androidx.compose.foundation.layout.Box {
         Crossfade(targetState = app.screen, animationSpec = tween(220), label = "screens") { screen ->
             when (screen) {
+                Screen.INTRO -> IntroScreen(app)
                 Screen.MENU -> MenuScreen(app)
                 Screen.PLAYING -> app.session?.let { s -> key(s) { GameScreen(app, s) } }
                 Screen.SKINS -> SkinsScreen(app)

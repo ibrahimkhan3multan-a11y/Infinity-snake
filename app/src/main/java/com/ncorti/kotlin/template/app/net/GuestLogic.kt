@@ -189,6 +189,8 @@ class GuestLogic(
                 s.ghost = if (e.optBoolean(14)) 1f else 0f
                 s.titan = if (e.optBoolean(15)) 1f else 0f
                 s.timewarp = if (e.optBoolean(16)) 1f else 0f
+                s.siphon = if (e.optBoolean(17)) 1f else 0f
+                s.phoenix = if (e.optBoolean(18)) 1f else 0f
                 if (id == meId) {
                     s.glow = flags and Protocol.F_GLOW != 0
                     s.rainbow = flags and Protocol.F_RAINBOW != 0
@@ -269,9 +271,12 @@ class GuestLogic(
         m.optJSONArray("fd")?.let { fd ->
             world.clearFood()
             var i = 0
-            while (i + 3 < fd.length()) {
-                world.addFood(fd.getDouble(i).toFloat(), fd.getDouble(i + 1).toFloat(), fd.getDouble(i + 2).toFloat(), fd.getInt(i + 3))
-                i += 4
+            while (i + 4 < fd.length()) {
+                world.addFood(
+                    fd.getDouble(i).toFloat(), fd.getDouble(i + 1).toFloat(), fd.getDouble(i + 2).toFloat(),
+                    fd.getInt(i + 3), fd.getInt(i + 4),
+                )
+                i += 5
             }
         }
     }

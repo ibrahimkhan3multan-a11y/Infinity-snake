@@ -39,6 +39,12 @@ class Snake(val id: Int, val isPlayer: Boolean, var name: String) {
     var ghost = 0f
     var titan = 0f
     var timewarp = 0f
+    /** Phoenix: survive one deadly hit. Siphon: steal mass from rivals close by. */
+    var phoenix = 0f
+    var siphon = 0f
+    /** One-shot casts the world performs on its next step (Thunder, Gold Rush). */
+    var castThunder = false
+    var castGold = false
     /** Freeze power: rivals within [Cfg.FREEZE_RADIUS] get slowed. */
     var freeze = 0f
     /** Seconds of slowdown left (refreshed by a nearby freezer). */
@@ -124,6 +130,10 @@ class Snake(val id: Int, val isPlayer: Boolean, var name: String) {
         ghost = 0f
         titan = 0f
         timewarp = 0f
+        phoenix = 0f
+        siphon = 0f
+        castThunder = false
+        castGold = false
         freeze = 0f
         slow = 0f
     }
@@ -146,6 +156,8 @@ class Snake(val id: Int, val isPlayer: Boolean, var name: String) {
         if (ghost > 0f) ghost = max(0f, ghost - dt)
         if (titan > 0f) titan = max(0f, titan - dt)
         if (timewarp > 0f) timewarp = max(0f, timewarp - dt)
+        if (phoenix > 0f) phoenix = max(0f, phoenix - dt)
+        if (siphon > 0f) siphon = max(0f, siphon - dt)
         if (freeze > 0f) freeze = max(0f, freeze - dt)
         if (slow > 0f) slow = max(0f, slow - dt)
 
