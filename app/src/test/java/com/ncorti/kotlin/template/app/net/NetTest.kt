@@ -1,6 +1,7 @@
 package com.ncorti.kotlin.template.app.net
 
 import com.ncorti.kotlin.template.app.game.Cfg
+import com.ncorti.kotlin.template.app.game.Pellets
 import com.ncorti.kotlin.template.app.game.Powers
 import com.ncorti.kotlin.template.app.game.Skins
 import com.ncorti.kotlin.template.app.game.Snake
