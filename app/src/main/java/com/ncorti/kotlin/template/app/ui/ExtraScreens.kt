@@ -488,7 +488,7 @@ fun ModesScreen(app: AppState) {
         Text("MAP SIZE", color = Neon.Dim, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         SizeChips(app)
         for (m in 0 until GameMode.COUNT) {
-            val on = s.gameMode == m
+            val on = s.gameMode == m && s.modModeId.isEmpty()
             XPanel(
                 Modifier
                     .clip(RoundedCornerShape(14.dp))
@@ -500,6 +500,24 @@ fun ModesScreen(app: AppState) {
                     if (on) Text("SELECTED", color = Neon.Lime, fontWeight = FontWeight.Black, fontSize = 11.sp)
                 }
                 Text(GameMode.blurb(m), color = Neon.Dim, fontSize = 12.sp)
+            }
+        }
+        if (com.ncorti.kotlin.template.app.mod.ModModes.list.isNotEmpty()) {
+            Text("MOD MODES  ·  offline play only", color = Neon.Dim, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+        }
+        for (mm in com.ncorti.kotlin.template.app.mod.ModModes.list) {
+            val on = s.modModeId == mm.id
+            XPanel(
+                Modifier
+                    .clip(RoundedCornerShape(14.dp))
+                    .border(2.dp, if (on) Neon.Lime else Color.Transparent, RoundedCornerShape(14.dp))
+                    .clickable { s.updateModMode(mm.id); app.audio.play(Sfx.CLICK) },
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(mm.name.uppercase(), color = Neon.Text, fontWeight = FontWeight.Black, fontSize = 15.sp, modifier = Modifier.weight(1f))
+                    Text(if (on) "SELECTED" else "MOD", color = if (on) Neon.Lime else Neon.Pink, fontWeight = FontWeight.Black, fontSize = 11.sp)
+                }
+                Text(mm.description.ifBlank { "A mod game mode." }, color = Neon.Dim, fontSize = 12.sp)
             }
         }
     }

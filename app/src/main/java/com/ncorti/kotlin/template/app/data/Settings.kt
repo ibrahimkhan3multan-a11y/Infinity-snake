@@ -11,6 +11,7 @@ import com.ncorti.kotlin.template.app.game.Challenge
 import com.ncorti.kotlin.template.app.game.KillFx
 import com.ncorti.kotlin.template.app.game.KillFxs
 import com.ncorti.kotlin.template.app.game.Skin
+import com.ncorti.kotlin.template.app.mod.ModStore
 import com.ncorti.kotlin.template.app.game.SkinLab
 import com.ncorti.kotlin.template.app.game.Challenges
 import com.ncorti.kotlin.template.app.game.Codes
@@ -38,6 +39,14 @@ class Settings(context: Context) {
     /** How many times you have been reborn (see [Rebirth]). */
     var rebirths by mutableIntStateOf(sp.getInt("rebirths", 0))
         private set
+
+    /** Imported mods (see [ModStore]). Created first so mod skins, powers and codes exist before anything reads them. */
+    val mods = ModStore(java.io.File(context.applicationContext.filesDir, "mods"), sp)
+
+    /** The selected mod game mode id, or "" for the built-in modes. */
+    var modModeId by mutableStateOf(sp.getString("mod_mode", "") ?: "")
+        private set
+    fun updateModMode(id: String) { modModeId = id; sp.edit().putString("mod_mode", id).apply() }
 
     var selectedSkin by mutableIntStateOf(sp.getInt("skin", 0))
         private set
@@ -79,7 +88,11 @@ class Settings(context: Context) {
         private set
     var arenaSize by mutableStateOf(sp.getInt("arena_size", 1).coerceIn(0, Cfg.ARENA_SIZES.size - 1))
     fun updateArenaSize(v: Int) { arenaSize = v.coerceIn(0, Cfg.ARENA_SIZES.size - 1); sp.edit().putInt("arena_size", arenaSize).apply() }
-    fun updateGameMode(v: Int) { gameMode = v.coerceIn(0, 3); sp.edit().putInt("game_mode", gameMode).apply() }
+    fun updateGameMode(v: Int) {
+        gameMode = v.coerceIn(0, 3)
+        modModeId = ""
+        sp.edit().putInt("game_mode", gameMode).putString("mod_mode", "").apply()
+    }
     fun updateView3d(v: Boolean) { view3d = v; sp.edit().putBoolean("view3d", v).apply() }
 
     var soloMode by mutableStateOf(sp.getBoolean("solo_mode", false))
@@ -269,7 +282,7 @@ class Settings(context: Context) {
     }
 
     /** Level of a permanent power: 0 = locked, 1..Powers.MAX_LEVEL. */
-    fun powerLevel(id: String): Int = powers[id] ?: 0
+    fun powerLevel(id: String): Int = powers[id] ?: sp.getInt("plevel_$id", 0)
 
     /** Unlocks the power (level 0 -> 1) or upgrades it one level. False if maxed or unaffordable. */
     fun upgradePower(p: Power): Boolean {

@@ -7,7 +7,7 @@ import kotlin.math.ceil
  * [wait] holds effect time + cooldown, so "ready" means wait has run out.
  */
 class PowerState {
-    val wait = FloatArray(Powers.all.size)
+    val wait = FloatArray(Powers.everything.size)
 
     /** Wall radius that Warp must stay inside; the world updates it every frame. */
     var warpLimit = Cfg.ARENA_RADIUS - 150f
@@ -15,7 +15,7 @@ class PowerState {
     /** Tester option: powers can be used again straight away. */
     var noCooldown = false
 
-    fun effectLeft(s: Snake, p: Power): Float = when (p.id) {
+    private fun effectLeftById(s: Snake, id: String): Float = when (id) {
         Powers.SHIELD.id -> s.shield
         Powers.MAGNET.id -> s.magnet
         Powers.OVERDRIVE.id -> s.overdrive
@@ -31,22 +31,32 @@ class PowerState {
         else -> 0f
     }
 
+    fun effectLeft(s: Snake, p: Power): Float =
+        if (p.isMod) p.effects.maxOf { effectLeftById(s, it) } else effectLeftById(s, p.id)
+
     fun isActive(s: Snake, p: Power): Boolean = effectLeft(s, p) > 0f
 
     fun activeSeconds(s: Snake, p: Power): Int = ceil(effectLeft(s, p)).toInt()
 
     /** Whole seconds until the power can be used again once its effect ended (0 = ready). */
     fun cooldownSeconds(s: Snake, p: Power): Int =
-        ceil((wait[Powers.all.indexOf(p)] - effectLeft(s, p)).coerceAtLeast(0f)).toInt()
+        ceil((wait[Powers.indexOf(p)] - effectLeft(s, p)).coerceAtLeast(0f)).toInt()
 
     fun ready(s: Snake, p: Power, level: Int): Boolean =
-        level > 0 && s.alive && !isActive(s, p) && (noCooldown || wait[Powers.all.indexOf(p)] <= 0f)
+        level > 0 && s.alive && !isActive(s, p) && (noCooldown || wait[Powers.indexOf(p)] <= 0f)
 
     /** Fires the power if it is ready. Returns true if it was used. */
     fun use(s: Snake, p: Power, level: Int): Boolean {
         if (!ready(s, p, level)) return false
         val dur = p.duration(level)
-        when (p.id) {
+        if (p.isMod) p.effects.forEach { apply(s, it, dur) } else apply(s, p.id, dur)
+        wait[Powers.indexOf(p)] = if (noCooldown) 0f else dur + p.cooldown(level)
+        return true
+    }
+
+    /** Fires one built-in effect (also what mod powers are made of). */
+    private fun apply(s: Snake, id: String, dur: Float) {
+        when (id) {
             Powers.SHIELD.id -> s.shield = dur
             Powers.MAGNET.id -> s.magnet = dur
             Powers.OVERDRIVE.id -> s.overdrive = dur
@@ -64,10 +74,7 @@ class PowerState {
             Powers.BLOOM.id -> s.mass += maxOf(8f, s.mass * Cfg.BLOOM_FRACTION)
             Powers.WARP.id -> s.warp(Cfg.WARP_DISTANCE, warpLimit)
             Powers.RECHARGE.id -> s.energy = s.maxEnergy
-            else -> {}
         }
-        wait[Powers.all.indexOf(p)] = if (noCooldown) 0f else dur + p.cooldown(level)
-        return true
     }
 
     fun tick(dt: Float) {

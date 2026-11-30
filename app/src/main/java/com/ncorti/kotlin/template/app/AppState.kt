@@ -23,7 +23,7 @@ object IntroState {
     @Volatile var played = false
 }
 
-enum class Screen { INTRO, MENU, PLAYING, SKINS, SHOP, SETTINGS, HOWTO, ONLINE, QUESTS, CODES, TESTER, REBIRTH, BACKUP, MODES, LAB, FX }
+enum class Screen { INTRO, MENU, PLAYING, SKINS, SHOP, SETTINGS, HOWTO, ONLINE, QUESTS, CODES, TESTER, REBIRTH, BACKUP, MODES, LAB, FX, MODS }
 
 /**
  * Process-wide UI state. The activity handles configuration changes itself (see the manifest), so

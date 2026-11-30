@@ -65,7 +65,10 @@ object Codes {
     /** Upper-cases and strips spaces, so " starter " works. */
     fun normalize(raw: String): String = raw.trim().uppercase().filter { !it.isWhitespace() }
 
-    fun find(raw: String): CodeReward? = rewards[normalize(raw)]
+    /** Codes added by enabled mods. */
+    var mods: Map<String, CodeReward> = emptyMap()
+
+    fun find(raw: String): CodeReward? = normalize(raw).let { rewards[it] ?: mods[it] }
 
     fun isSecret(raw: String): Boolean = normalize(raw) == SECRET
 

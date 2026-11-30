@@ -63,6 +63,7 @@ fun SettingsScreen(app: AppState) {
             }
         }
         NeonButton("BACKUP & RESTORE", { app.open(com.ncorti.kotlin.template.app.Screen.BACKUP) }, Modifier.fillMaxWidth().height(44.dp), accent = Neon.Cyan)
+        NeonButton("MODS  ·  import skins, powers, modes", { app.open(com.ncorti.kotlin.template.app.Screen.MODS) }, Modifier.fillMaxWidth().height(44.dp), accent = Neon.Pink)
         NeonButton("REDEEM A CODE", { app.open(com.ncorti.kotlin.template.app.Screen.CODES) }, Modifier.fillMaxWidth().height(44.dp), accent = Neon.Lime)
         Text(
             "Walls apply to new games. Everything is stored on this device only.",
@@ -132,7 +133,7 @@ fun SkinsScreen(app: AppState) {
             accent = Neon.Pink,
         )
         // A non-lazy grid inside the scrolling frame. Landscape: four cards across.
-        (Skins.all + s.customSkins).chunked(4).forEach { group ->
+        (Skins.all + s.customSkins + Skins.mods).chunked(4).forEach { group ->
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 group.forEach { skin -> SkinCard(app, skin, Modifier.weight(1f)) }
                 repeat(4 - group.size) { Spacer(Modifier.weight(1f)) }

@@ -16,7 +16,11 @@ class Power(
     private val duration5: Float,
     private val cooldown1: Float,
     private val cooldown5: Float,
+    /** Mod powers only: the built-in power ids this one fires together (empty for built-in powers). */
+    val effects: List<String> = emptyList(),
 ) {
+    val isMod: Boolean get() = effects.isNotEmpty()
+
     private fun lerp(a: Float, b: Float, level: Int): Float =
         a + (b - a) * (level.coerceIn(1, Powers.MAX_LEVEL) - 1) / (Powers.MAX_LEVEL - 1)
 
@@ -126,7 +130,21 @@ object Powers {
     val all: List<Power> = listOf(SHIELD, MAGNET, OVERDRIVE, FREEZE, RECHARGE, FEAST, DASH, VACUUM, GHOST, TITAN, WARP, TIMEWARP, PHOENIX, THUNDER, GOLDRUSH, BLOOM, SIPHON)
     val inGame: List<Power> = all
 
-    fun byId(id: String): Power? = all.firstOrNull { it.id == id }
+    /** Powers added by enabled mods (offline play only). Set by the mod store. */
+    var mods: List<Power> = emptyList()
+
+    /** Built-in powers followed by mod powers. Built-ins keep their indexes, which guests rely on. */
+    val everything: List<Power> get() = all + mods
+
+    /** What can be used in a match: online rooms only know the built-in powers. */
+    fun available(online: Boolean): List<Power> = if (online) all else everything
+
+    fun indexOf(p: Power): Int = everything.indexOf(p)
+
+    /** The ids a mod power can combine (every built-in power id). */
+    val effectIds: List<String> get() = all.map { it.id }
+
+    fun byId(id: String): Power? = everything.firstOrNull { it.id == id }
 
     const val TANK_MAX = 5
     const val TANK_STEP = 25f

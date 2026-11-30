@@ -1,0 +1,27 @@
+{
+  "id": "neon-pack",
+  "name": "Neon Pack",
+  "version": "1.0",
+  "author": "Example",
+  "description": "A tiny example mod with a little of everything.",
+  "skins": [
+    { "name": "Hot Pink", "head": "#FF3DAA", "tail": "#7B2FF7", "glow": true, "cost": 200 },
+    { "name": "Rainbow Dash", "head": "#FFFFFF", "tail": "#FFFFFF", "rainbow": true, "cost": 900 }
+  ],
+  "powers": [
+    { "name": "Iron Boost", "effects": ["shield", "dash"], "duration": [3, 6], "cooldown": [30, 15], "cost": 120 },
+    { "name": "Berry Storm", "description": "Gold rain and a magnet.", "effects": ["goldrush", "magnet"], "duration": 6, "cooldown": [45, 25], "cost": 200 }
+  ],
+  "pellets": [
+    { "name": "Mega Berry", "color": "#FF5C8A", "value": 40, "weight": 8, "give": { "energy": 30 } },
+    { "name": "Lucky Coin", "color": "gold", "value": 5, "weight": 12, "give": { "coins": 10 } }
+  ],
+  "modes": [
+    { "name": "Tiny Rumble", "description": "Small map, lots of bots.", "arena": "small", "bots": 20, "speed": 1.15 },
+    { "name": "Rain of Gold", "description": "Special pellets everywhere.", "base": "frenzy", "specialPellets": 6 }
+  ],
+  "codes": [
+    { "code": "NEONPACK", "coins": 250, "skin": "hot-pink" },
+    { "code": "STORMY", "power": "berry-storm" }
+  ]
+}

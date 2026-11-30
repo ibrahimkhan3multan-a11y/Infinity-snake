@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.Dp
+import com.ncorti.kotlin.template.app.game.Powers
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -296,5 +297,5 @@ fun powerIcon(id: String): Ico = when (id) {
     "goldrush" -> Ico.COIN
     "bloom" -> Ico.BLOOM
     "siphon" -> Ico.SIPHON
-    else -> Ico.CHEVRONS
+    else -> Powers.byId(id)?.effects?.firstOrNull()?.takeIf { it != id }?.let { powerIcon(it) } ?: Ico.CHEVRONS
 }

@@ -23,6 +23,8 @@ import com.ncorti.kotlin.template.app.game.Snake
 import com.ncorti.kotlin.template.app.game.KillFx
 import com.ncorti.kotlin.template.app.game.TWO_PI
 import com.ncorti.kotlin.template.app.game.World
+import com.ncorti.kotlin.template.app.mod.ModMode
+import com.ncorti.kotlin.template.app.mod.ModModes
 import com.ncorti.kotlin.template.app.net.GuestLogic
 import com.ncorti.kotlin.template.app.net.HostLogic
 import com.ncorti.kotlin.template.app.net.RelayClient
@@ -95,26 +97,37 @@ class GameSession(
     private val settings = app.settings
     private val rnd = Random(System.nanoTime())
     private val isGuest = room != null && !room.isHost
+
+    /** The selected mod game mode (offline only: online rooms always use the built-in modes). */
+    val modMode: ModMode? = if (room == null) ModModes.byId(settings.modModeId) else null
+
+    /** Mod pellets only spawn offline, so online players all see the same pellets. */
+    private val pelletPool = Pellets.selectPool(room == null)
+
     val world = World(
         rnd = rnd,
         botCount = when {
             room != null -> if (room.isHost) room.bots else 0
+            modMode?.bots != null -> modMode?.bots ?: 0
             solo -> 0
             else -> Cfg.BOT_COUNT
         },
-        deadlyWalls = settings.walls,
+        deadlyWalls = modMode?.walls ?: settings.walls,
         playerSkin = Skins.byId(settings.selectedSkin),
         listener = null,
         ambientFood = when {
             isGuest -> 0
             else -> {
-                val a = Cfg.ARENA_SIZES[settings.arenaSize]
-                val base = if (settings.gameMode == GameMode.FRENZY) 3600f else Cfg.AMBIENT_FOOD.toFloat()
+                val a = modMode?.arena ?: Cfg.ARENA_SIZES[settings.arenaSize]
+                val mode = modMode?.base ?: settings.gameMode
+                val base = (if (mode == GameMode.FRENZY) 3600f else Cfg.AMBIENT_FOOD.toFloat()) * (modMode?.food ?: 1f)
                 (base * (a / Cfg.ARENA_RADIUS) * (a / Cfg.ARENA_RADIUS)).toInt().coerceIn(900, Cfg.FOOD_CAP - 200)
             }
         },
         playerName = settings.playerName,
-        arenaRadius = if (isGuest) Cfg.ARENA_RADIUS else Cfg.ARENA_SIZES[settings.arenaSize],
+        arenaRadius = if (isGuest) Cfg.ARENA_RADIUS else modMode?.arena ?: Cfg.ARENA_SIZES[settings.arenaSize],
+        startMass = modMode?.startMass ?: Cfg.START_MASS,
+        specialChance = (Pellets.SPECIAL_CHANCE * (modMode?.specialPellets ?: 1f)).coerceAtMost(0.9f),
     )
     private val host: HostLogic? = if (room != null && room.isHost) HostLogic(world, room.client) else null
     private val guest: GuestLogic? = if (isGuest) {
@@ -398,8 +411,9 @@ class GameSession(
     init {
         world.listener = this
         if (!isGuest) {
-            world.mode = settings.gameMode
-            world.arena = Cfg.ARENA_SIZES[settings.arenaSize]
+            world.mode = modMode?.base ?: settings.gameMode
+            world.arena = modMode?.arena ?: Cfg.ARENA_SIZES[settings.arenaSize]
+            modMode?.let { world.speedMul *= it.speed }
         }
         world.onBomb = { x, y -> bombBlast(x, y) }
         guest?.sendHello()
@@ -799,7 +813,10 @@ class GameSession(
     }
 
     /** Name of the running mode, shown in the HUD for non-classic matches. */
-    val modeName: String get() = GameMode.name(world.mode)
+    val modeName: String get() = modMode?.name ?: GameMode.name(world.mode)
+
+    /** Powers you can use in this match (online rooms know only the built-in ones). */
+    val availablePowers: List<Power> get() = Powers.available(isOnline)
 
     private fun bombBlast(x: Float, y: Float) {
         if (settings.quality > 0) {
@@ -843,6 +860,11 @@ class GameSession(
             Pellets.COIN -> {
                 killBonusCoins += Pellets.COIN_BONUS
                 showBanner("Coin pellet!  +${Pellets.COIN_BONUS} coins")
+            }
+            in Pellets.FIRST_MOD_ID..Int.MAX_VALUE -> {
+                val coins = (k.give["coins"] ?: 0f).toInt()
+                killBonusCoins += coins
+                showBanner("${k.name}!" + (if (coins > 0) "  +$coins coins" else "  +${k.value.toInt()}"))
             }
             Pellets.GOLD -> showBanner("Gold pellet!  +${k.value.toInt()}")
             Pellets.DIAMOND -> showBanner("Diamond!  +${k.value.toInt()}")

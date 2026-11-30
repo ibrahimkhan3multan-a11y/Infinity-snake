@@ -292,7 +292,7 @@ fun GameScreen(app: AppState, session: GameSession) {
 
             Leaderboard(session, settings.playerName, Modifier.align(Alignment.TopEnd))
 
-            val owned = Powers.inGame.filter { settings.powerLevel(it.id) > 0 }
+            val owned = session.availablePowers.filter { settings.powerLevel(it.id) > 0 }
             Column(
                 Modifier
                     .align(Alignment.BottomEnd)

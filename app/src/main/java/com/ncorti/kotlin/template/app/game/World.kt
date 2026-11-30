@@ -31,6 +31,10 @@ class World(
     val ambientFood: Int = Cfg.AMBIENT_FOOD,
     playerName: String = "You",
     arenaRadius: Float = Cfg.ARENA_RADIUS,
+    /** Mass every snake starts and respawns with (mod modes may change it). */
+    val startMass: Float = Cfg.START_MASS,
+    /** Share of pellet clusters that become one special pellet. */
+    val specialChance: Float = Pellets.SPECIAL_CHANCE,
 ) {
     val snakes = ArrayList<Snake>(botCount + 1)
     val player = Snake(0, true, playerName)
@@ -109,12 +113,12 @@ class World(
         player.rainbow = playerSkin.rainbow
         snakes.add(player)
         findSpawn(300f)
-        player.place(tmp[0] * 0.4f, tmp[1] * 0.4f, rnd.nextFloat() * TWO_PI - PI_F, Cfg.START_MASS)
+        player.place(tmp[0] * 0.4f, tmp[1] * 0.4f, rnd.nextFloat() * TWO_PI - PI_F, startMass)
         player.grace = Cfg.SPAWN_GRACE
 
         for (i in 1..botCount) {
             findSpawn(500f)
-            spawnBot(tmp[0], tmp[1], rnd.nextFloat() * TWO_PI - PI_F, Cfg.START_MASS, (i - 1) % 3)
+            spawnBot(tmp[0], tmp[1], rnd.nextFloat() * TWO_PI - PI_F, startMass, (i - 1) % 3)
         }
 
         var guard = 0
@@ -168,7 +172,7 @@ class World(
     /** (Re)spawns a remote player with the standard start size and spawn protection. */
     fun respawnRemote(s: Snake) {
         findSpawn(600f)
-        s.place(tmp[0], tmp[1], rnd.nextFloat() * TWO_PI - PI_F, Cfg.START_MASS)
+        s.place(tmp[0], tmp[1], rnd.nextFloat() * TWO_PI - PI_F, startMass)
         s.grace = Cfg.SPAWN_GRACE
         s.kills = 0
     }
@@ -242,7 +246,7 @@ class World(
         val d = sqrt(rnd.nextFloat()) * (radius - 60f)
         val cx = cos(a) * d
         val cy = sin(a) * d
-        if (rnd.nextFloat() < Pellets.SPECIAL_CHANCE) {
+        if (rnd.nextFloat() < specialChance) {
             val k = Pellets.pick(rnd.nextFloat())
             addFood(cx, cy, k.value, k.color, k.id)
             return
@@ -300,6 +304,7 @@ class World(
                                 Pellets.ENERGY -> s.energy = minOf(s.maxEnergy, s.energy + Pellets.ENERGY_GAIN)
                                 Pellets.HASTE -> s.rush = maxOf(s.rush, Pellets.HASTE_TIME)
                                 Pellets.AEGIS -> s.shield = maxOf(s.shield, Pellets.AEGIS_TIME)
+                                else -> if (kind >= Pellets.FIRST_MOD_ID) Pellets.applyGive(s, Pellets.kind(kind))
                             }
                             listener?.onSpecialEaten(s, kind, px, py)
                         }
@@ -674,7 +679,7 @@ class World(
 
     private fun respawnBot(s: Snake) {
         findSpawn(600f)
-        s.place(tmp[0], tmp[1], rnd.nextFloat() * TWO_PI - PI_F, Cfg.START_MASS)
+        s.place(tmp[0], tmp[1], rnd.nextFloat() * TWO_PI - PI_F, startMass)
         s.grace = Cfg.SPAWN_GRACE
         s.thinkTimer = 0f
     }

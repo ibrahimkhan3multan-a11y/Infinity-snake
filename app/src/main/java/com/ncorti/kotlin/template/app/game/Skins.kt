@@ -38,5 +38,11 @@ object Skins {
     /** Skins made in the Skin Lab (ids from [SkinLab.FIRST_ID]). Filled in from the saved data on start. */
     var custom: List<Skin> = emptyList()
 
-    fun byId(id: Int): Skin = all.firstOrNull { it.id == id } ?: custom.firstOrNull { it.id == id } ?: all[0]
+    /** Skins added by enabled mods (ids from [FIRST_MOD_ID]). Set by the mod store. */
+    var mods: List<Skin> = emptyList()
+
+    const val FIRST_MOD_ID = 100_000
+
+    fun byId(id: Int): Skin =
+        all.firstOrNull { it.id == id } ?: custom.firstOrNull { it.id == id } ?: mods.firstOrNull { it.id == id } ?: all[0]
 }
