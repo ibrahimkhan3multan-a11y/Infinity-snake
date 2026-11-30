@@ -171,16 +171,6 @@ class GameFlowTest {
         return device.hasObject(By.textContains(text))
     }
 
-    /** CI turns system animations off, which (rightly) also skips the intro; turn them on for a test that needs the intro. */
-    private fun withSystemAnimations(block: () -> Unit) {
-        device.executeShellCommand("settings put global animator_duration_scale 1.0")
-        try {
-            block()
-        } finally {
-            device.executeShellCommand("settings put global animator_duration_scale 0")
-        }
-    }
-
     private fun isLandscape(): Boolean = onApp { _, a -> a.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE }
 
     private fun openSettings() {
@@ -1045,7 +1035,7 @@ class GameFlowTest {
 
     @Test
     fun launchIntroPlaysThenTapSkipsToTheMenu() {
-        withSystemAnimations {
+        run {
             scenario.close()
             IntroState.played = false
             scenario = ActivityScenario.launch(MainActivity::class.java)
@@ -1064,7 +1054,7 @@ class GameFlowTest {
 
     @Test
     fun launchIntroRunsToTheEndByItselfAndCanBeSwitchedOff() {
-        withSystemAnimations {
+        run {
             scenario.close()
             IntroState.played = false
             scenario = ActivityScenario.launch(MainActivity::class.java)

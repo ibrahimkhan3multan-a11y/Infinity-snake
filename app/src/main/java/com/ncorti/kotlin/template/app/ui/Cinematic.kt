@@ -2,9 +2,6 @@ package com.ncorti.kotlin.template.app.ui
 
 import android.graphics.Paint
 import android.graphics.Typeface
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -12,7 +9,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -112,12 +113,18 @@ private const val INTRO_MS = 4600
 /** The launch intro: warp-speed stars, a neon snake draws an infinity sign, the title slams in. Tap to skip. */
 @Composable
 fun IntroScreen(app: AppState) {
-    val progress = remember { Animatable(0f) }
+    // Driven by the frame clock (wall time) so the intro always takes the same time; tap or the Settings switch skips it.
+    var progress by remember { mutableFloatStateOf(0f) }
     val paint = remember { glowPaint() }
     val stars = remember { buildStars() }
     val sparks = remember { buildSparks() }
     LaunchedEffect(Unit) {
-        progress.animateTo(1f, tween(INTRO_MS, easing = LinearEasing))
+        var start = -1L
+        while (progress < 1f) {
+            val now = withFrameNanos { it }
+            if (start < 0L) start = now
+            progress = ((now - start) / 1_000_000f / INTRO_MS).coerceIn(0f, 1f)
+        }
         app.finishIntro()
     }
     LaunchedEffect(Unit) {
@@ -131,7 +138,7 @@ fun IntroScreen(app: AppState) {
             .fillMaxSize()
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { app.finishIntro() },
     ) {
-        drawIntro(progress.value * INTRO_MS / 1000f, paint, stars, sparks)
+        drawIntro(progress * INTRO_MS / 1000f, paint, stars, sparks)
     }
 }
 
