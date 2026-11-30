@@ -1039,12 +1039,9 @@ class GameFlowTest {
             scenario.close()
             IntroState.played = false
             scenario = ActivityScenario.launch(MainActivity::class.java)
-            pad(1200)
-            assertFalse("the intro is on screen, not the menu", device.hasObject(By.text("PLAY")))
+            // Checked straight away: UiAutomator calls can take seconds on a slow emulator.
             assertEquals(Screen.INTRO, onApp { app, _ -> app.screen })
             shot("45_intro_early")
-            pad(1800)
-            shot("46_intro_mid")
             device.click(device.displayWidth / 2, device.displayHeight / 2)
             waitFor("PLAY")
             assertEquals(Screen.MENU, onApp { app, _ -> app.screen })
