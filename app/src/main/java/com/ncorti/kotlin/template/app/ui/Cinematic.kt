@@ -113,17 +113,21 @@ private const val INTRO_MS = 4600
 /** The launch intro: warp-speed stars, a neon snake draws an infinity sign, the title slams in. Tap to skip. */
 @Composable
 fun IntroScreen(app: AppState) {
-    // Driven by the frame clock (wall time) so the intro always takes the same time; tap or the Settings switch skips it.
+    // Driven by the frame clock. One slow frame never jumps the intro ahead (each frame advances at most 0.25 s), so a
+    // busy device still shows every beat; tap or the Settings switch skips it.
     var progress by remember { mutableFloatStateOf(0f) }
     val paint = remember { glowPaint() }
     val stars = remember { buildStars() }
     val sparks = remember { buildSparks() }
     LaunchedEffect(Unit) {
-        var start = -1L
+        var last = -1L
         while (progress < 1f) {
             val now = withFrameNanos { it }
-            if (start < 0L) start = now
-            progress = ((now - start) / 1_000_000f / INTRO_MS).coerceIn(0f, 1f)
+            if (last >= 0L) {
+                val dt = ((now - last) / 1_000_000_000f).coerceIn(0f, 0.25f)
+                progress = (progress + dt * 1000f / INTRO_MS).coerceAtMost(1f)
+            }
+            last = now
         }
         app.finishIntro()
     }
