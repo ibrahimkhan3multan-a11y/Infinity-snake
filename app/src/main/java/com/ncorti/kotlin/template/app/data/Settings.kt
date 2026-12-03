@@ -10,6 +10,7 @@ import com.ncorti.kotlin.template.app.game.Cfg
 import com.ncorti.kotlin.template.app.game.Challenge
 import com.ncorti.kotlin.template.app.game.KillFx
 import com.ncorti.kotlin.template.app.game.KillFxs
+import com.ncorti.kotlin.template.app.game.PowerBar
 import com.ncorti.kotlin.template.app.game.Skin
 import com.ncorti.kotlin.template.app.mod.ModStore
 import com.ncorti.kotlin.template.app.game.SkinLab
@@ -182,6 +183,19 @@ class Settings(context: Context) {
     fun updateWalls(v: Boolean) { walls = v; sp.edit().putBoolean("walls", v).apply() }
     fun updateSensitivity(v: Float) { sensitivity = v; sp.edit().putFloat("sensitivity", v).apply() }
     fun updateQuality(v: Int) { quality = v; sp.edit().putInt("quality", v).apply() }
+
+    /** How power buttons look in a match (see [PowerBar]). */
+    var powerStyle by mutableIntStateOf(sp.getInt("power_style", PowerBar.CLASSIC).coerceIn(0, PowerBar.styleNames.size - 1))
+        private set
+    fun updatePowerStyle(v: Int) { powerStyle = v.coerceIn(0, PowerBar.styleNames.size - 1); sp.edit().putInt("power_style", powerStyle).apply() }
+
+    /** Power ids chosen for the Loadout style, oldest pick first. */
+    var loadout by mutableStateOf((sp.getString("loadout", "") ?: "").split(",").filter { it.isNotEmpty() })
+        private set
+    fun toggleLoadout(id: String) {
+        loadout = PowerBar.toggle(loadout, id)
+        sp.edit().putString("loadout", loadout.joinToString(",")).apply()
+    }
     fun updateLanHost(v: String) { lanHost = v.trim(); sp.edit().putString("lan", lanHost).apply() }
     fun updateServerUrl(v: String) { serverUrl = v.trim(); sp.edit().putString("server", serverUrl).apply() }
     fun updateControlMode(v: Int) { controlMode = v; sp.edit().putInt("control", v).apply() }

@@ -30,6 +30,7 @@ import com.ncorti.kotlin.template.app.AppState
 import com.ncorti.kotlin.template.app.audio.Sfx
 import com.ncorti.kotlin.template.app.game.Skin
 import com.ncorti.kotlin.template.app.game.SkinLab
+import com.ncorti.kotlin.template.app.game.Powers
 import com.ncorti.kotlin.template.app.game.Skins
 import kotlin.math.sin
 
@@ -60,6 +61,9 @@ fun SettingsScreen(app: AppState) {
                 ChipsRow("Controls", listOf("Joystick", "Touch & drag"), s.controlMode) { s.updateControlMode(it) }
                 ChipsRow("Camera view (3D tilt, like a city-chase game)", listOf("Flat top-down", "3D tilt"), if (s.view3d) 1 else 0) { s.updateView3d(it == 1) }
                 ChipsRow("Graphics quality", listOf("Low", "Medium", "High", "Ultra"), s.quality) { s.updateQuality(it) }
+                ChipsRow("Power buttons", com.ncorti.kotlin.template.app.game.PowerBar.styleNames, s.powerStyle) { s.updatePowerStyle(it) }
+                Text(com.ncorti.kotlin.template.app.game.PowerBar.styleHints[s.powerStyle], color = Neon.Dim, fontSize = 12.sp)
+                if (s.powerStyle == com.ncorti.kotlin.template.app.game.PowerBar.LOADOUT) LoadoutCard(s)
             }
         }
         NeonButton("BACKUP & RESTORE", { app.open(com.ncorti.kotlin.template.app.Screen.BACKUP) }, Modifier.fillMaxWidth().height(44.dp), accent = Neon.Cyan)
@@ -91,6 +95,36 @@ private fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Un
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, color = Neon.Text, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Switch(checked = checked, onCheckedChange = onChange)
+        }
+    }
+}
+
+/** Pick the powers the Loadout style shows (up to five). */
+@Composable
+private fun LoadoutCard(s: com.ncorti.kotlin.template.app.data.Settings) {
+    val owned = Powers.everything.filter { s.powerLevel(it.id) > 0 }
+    Card {
+        Text("Your loadout (pick up to ${com.ncorti.kotlin.template.app.game.PowerBar.LOADOUT_MAX})", color = Neon.Text, fontWeight = FontWeight.SemiBold)
+        if (owned.isEmpty()) {
+            Text("You don't own any powers yet. Buy some in the Shop.", color = Neon.Dim, fontSize = 12.sp)
+        }
+        owned.chunked(3).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                row.forEach { p ->
+                    FilterChip(
+                        selected = p.id in s.loadout,
+                        onClick = { s.toggleLoadout(p.id) },
+                        label = { Text(p.name) },
+                        colors = FilterChipDefaults.filterChipColors(
+                            selectedContainerColor = Neon.Lime,
+                            selectedLabelColor = Color(0xFF14002B),
+                        ),
+                    )
+                }
+            }
+        }
+        if (owned.isNotEmpty() && s.loadout.none { id -> owned.any { it.id == id } }) {
+            Text("Nothing picked yet: your first ${com.ncorti.kotlin.template.app.game.PowerBar.LOADOUT_MAX} powers are used.", color = Neon.Dim, fontSize = 12.sp)
         }
     }
 }

@@ -1176,4 +1176,57 @@ class GameFlowTest {
         onApp { app, _ -> app.settings.mods.delete("neon-pack") }
         assertEquals(0, onApp { app, _ -> app.settings.mods.mods.size })
     }
+
+    private fun ownPowers(vararg ps: com.ncorti.kotlin.template.app.game.Power) {
+        onApp { app, _ ->
+            repeat(3) { app.settings.recordRun(8000, 1, true) } // plenty of coins
+            for (p in ps) assertTrue(app.settings.upgradePower(p))
+        }
+    }
+
+    @Test
+    fun powerButtonStylesLoadoutStripCycleAndClassic() {
+        val P = com.ncorti.kotlin.template.app.game.Powers
+        ownPowers(P.SHIELD, P.MAGNET, P.FREEZE, P.DASH)
+        val style = { n: Int -> onApp { app, _ -> app.settings.updatePowerStyle(n) } }
+
+        // Loadout: only the picked powers are shown.
+        style(com.ncorti.kotlin.template.app.game.PowerBar.LOADOUT)
+        onApp { app, _ -> app.settings.toggleLoadout(P.SHIELD.id); app.settings.toggleLoadout(P.DASH.id) }
+        startArena()
+        assertTrue("shield in the loadout", device.wait(Until.hasObject(By.desc("SHIELD")), 10_000))
+        assertTrue("dash in the loadout", device.hasObject(By.desc("DASH")))
+        assertFalse("magnet is not in the loadout", device.hasObject(By.desc("MAGNET")))
+        assertFalse("freeze is not in the loadout", device.hasObject(By.desc("FREEZE")))
+        shot("53_power_loadout")
+        device.findObject(By.desc("SHIELD")).click()
+        assertTrue("loadout button works", device.wait(Until.hasObject(By.textContains("s")), 3_000))
+        assertTrue(onApp { app, _ -> app.session!!.world.player.shield > 0f })
+
+        // Strip: everything is in one row (the visible ones can be tapped).
+        onApp { app, _ -> app.settings.updatePowerStyle(com.ncorti.kotlin.template.app.game.PowerBar.STRIP) }
+        assertTrue("strip shows shield", device.wait(Until.hasObject(By.desc("SHIELD")), 5_000))
+        assertTrue("strip shows magnet", device.hasObject(By.desc("MAGNET")))
+        shot("54_power_strip")
+
+        // Cycle: one power at a time, the arrows switch it.
+        onApp { app, _ -> app.settings.updatePowerStyle(com.ncorti.kotlin.template.app.game.PowerBar.CYCLE) }
+        assertTrue("next arrow", device.wait(Until.hasObject(By.desc("NEXT POWER")), 5_000))
+        assertTrue("previous arrow", device.hasObject(By.desc("PREVIOUS POWER")))
+        val first = listOf("SHIELD", "MAGNET", "FREEZE", "DASH").first { device.hasObject(By.desc(it)) }
+        assertEquals("only one power button in Cycle", 1, listOf("SHIELD", "MAGNET", "FREEZE", "DASH").count { device.hasObject(By.desc(it)) })
+        device.findObject(By.desc("NEXT POWER")).click()
+        pad(400)
+        val second = listOf("SHIELD", "MAGNET", "FREEZE", "DASH").first { device.hasObject(By.desc(it)) }
+        assertTrue("next arrow changed the power ($first -> $second)", first != second)
+        device.findObject(By.desc("PREVIOUS POWER")).click()
+        pad(400)
+        assertTrue("previous arrow came back", device.hasObject(By.desc(first)))
+        shot("55_power_cycle")
+
+        // Classic: all of them.
+        onApp { app, _ -> app.settings.updatePowerStyle(com.ncorti.kotlin.template.app.game.PowerBar.CLASSIC) }
+        assertTrue(device.wait(Until.hasObject(By.desc("FREEZE")), 5_000))
+        assertTrue(device.hasObject(By.desc("MAGNET")) && device.hasObject(By.desc("SHIELD")) && device.hasObject(By.desc("DASH")))
+    }
 }

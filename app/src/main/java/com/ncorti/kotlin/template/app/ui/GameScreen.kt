@@ -30,6 +30,9 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -79,6 +82,7 @@ import com.ncorti.kotlin.template.app.AppState
 import com.ncorti.kotlin.template.app.GameSession
 import com.ncorti.kotlin.template.app.game.Cfg
 import com.ncorti.kotlin.template.app.game.Power
+import com.ncorti.kotlin.template.app.game.PowerBar
 import com.ncorti.kotlin.template.app.game.Powers
 import kotlinx.coroutines.delay
 import kotlin.math.atan2
@@ -92,6 +96,7 @@ fun GameScreen(app: AppState, session: GameSession) {
     val renderer = remember { GameRenderer() }
     val focusRequester = remember { FocusRequester() }
     var showMap by remember { mutableStateOf(false) }
+    var cycleIdx by remember { mutableIntStateOf(0) }
 
     BackHandler {
         if (showMap) showMap = false else if (session.over) app.toMenu() else session.paused = !session.paused
@@ -300,11 +305,34 @@ fun GameScreen(app: AppState, session: GameSession) {
                 verticalArrangement = Arrangement.spacedBy(6.dp),
                 horizontalAlignment = Alignment.End,
             ) {
-                // Up to six buttons per row, so a full set stays on screen.
-                owned.chunked(6).forEach { row ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
-                        row.forEach { power -> PowerButton(session, power) }
+                when (settings.powerStyle) {
+                    PowerBar.LOADOUT -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                        PowerBar.loadoutPowers(owned, settings.loadout).forEach { power -> PowerButton(session, power) }
                     }
+                    PowerBar.STRIP -> Row(
+                        Modifier.widthIn(max = 250.dp).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.Bottom,
+                    ) {
+                        owned.forEach { power -> PowerButton(session, power, 46.dp) }
+                    }
+                    PowerBar.CYCLE -> if (owned.isNotEmpty()) {
+                        val idx = cycleIdx.coerceIn(0, owned.size - 1)
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CycleArrow("‹", "PREVIOUS POWER") { cycleIdx = PowerBar.cycle(idx, owned.size, -1) }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                PowerButton(session, owned[idx], 68.dp)
+                                Text("${idx + 1}/${owned.size}  ${owned[idx].name}", color = Neon.Dim, fontSize = 10.sp, maxLines = 1)
+                            }
+                            CycleArrow("›", "NEXT POWER") { cycleIdx = PowerBar.cycle(idx, owned.size, 1) }
+                        }
+                    }
+                    else -> // Classic: up to six buttons per row, so a full set stays on screen.
+                        owned.chunked(6).forEach { row ->
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Bottom) {
+                                row.forEach { power -> PowerButton(session, power) }
+                            }
+                        }
                 }
             }
             BoostButton(session, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 4.dp))
@@ -752,7 +780,7 @@ private fun BoostButton(session: GameSession, modifier: Modifier) {
 }
 
 @Composable
-private fun PowerButton(session: GameSession, power: Power) {
+private fun PowerButton(session: GameSession, power: Power, size: androidx.compose.ui.unit.Dp = 56.dp) {
     val secs = session.activeSeconds(power)
     val cd = session.cooldownSeconds(power)
     val frac = session.cooldownFraction(power)
@@ -768,7 +796,7 @@ private fun PowerButton(session: GameSession, power: Power) {
     val ring = if (active) Neon.Cyan.copy(alpha = glow) else if (ready) Neon.Lime else Neon.Violet.copy(alpha = 0.5f)
     Box(
         Modifier
-            .size(56.dp)
+            .size(size)
             .bounceClick(sound = null) { session.usePower(power) }
             .clip(CircleShape)
             .background(Color(0xAA000000))
@@ -785,7 +813,7 @@ private fun PowerButton(session: GameSession, power: Power) {
             }
         }
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Ico(powerIcon(power.id), 22.dp, tint)
+            Ico(powerIcon(power.id), size * 0.4f, tint)
             Text(
                 if (active) "${secs}s" else if (cd > 0) "${cd}s" else "READY",
                 color = if (active) Neon.Cyan else if (ready) Neon.Lime else Neon.Dim,
@@ -793,6 +821,23 @@ private fun PowerButton(session: GameSession, power: Power) {
                 fontWeight = FontWeight.Bold,
             )
         }
+    }
+}
+
+/** A small round arrow beside the single power button of the Cycle style. */
+@Composable
+private fun CycleArrow(symbol: String, description: String, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(38.dp)
+            .bounceClick(sound = null) { onClick() }
+            .clip(CircleShape)
+            .background(Color(0xAA000000))
+            .border(2.dp, Neon.Violet.copy(alpha = 0.7f), CircleShape)
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(symbol, color = Neon.Text, fontSize = 22.sp, fontWeight = FontWeight.Black)
     }
 }
 
