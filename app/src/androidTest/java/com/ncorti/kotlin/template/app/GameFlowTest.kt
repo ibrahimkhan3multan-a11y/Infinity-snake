@@ -1077,7 +1077,7 @@ class GameFlowTest {
 
     @Test
     fun matchStartFlyInPlaysOutAndLeavesTheGamePlayable() {
-        startArena()
+        startSolo() // no bots, so an idle player can't be eaten while the test waits
         shot("47_match_entry")
         val deadline = System.currentTimeMillis() + 8_000
         while (System.currentTimeMillis() < deadline && onApp { app, _ -> app.session!!.entryT } < ENTRY_TIME) pad(100)
