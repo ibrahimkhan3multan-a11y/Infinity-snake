@@ -1130,7 +1130,7 @@ class GameFlowTest {
             assertTrue("mod power in the shop", scrollDownTo("Iron Boost"))
             shot("50_shop_with_mod_power")
             val power = com.ncorti.kotlin.template.app.game.Powers.byId("neon-pack.iron-boost")!!
-            assertTrue(onApp { app, _ -> app.settings.upgradePower(power) })
+            assertTrue("upgrade the mod power with ${settings().coins} coins", onApp { app, _ -> app.settings.upgradePower(power) })
 
             // The mode changes the match: small map, 20 bots.
             onApp { app, _ -> app.settings.updateModMode("neon-pack.tiny-rumble"); app.back() }
@@ -1141,9 +1141,11 @@ class GameFlowTest {
             assertEquals(2600f, sess.world.arena, 0.5f)
             assertEquals(21, sess.world.snakes.size)
             assertEquals("Tiny Rumble", sess.modeName)
+            // 20 bots would eat an idle player while the test works, so keep the player safe.
+            onApp { app, _ -> app.session!!.world.player.grace = 60f }
 
             // The mod power works in a match: shield + dash.
-            assertTrue(onApp { app, _ -> app.session!!.powerReady(power) })
+            assertTrue("mod power ready", onApp { app, _ -> app.session!!.powerReady(power) })
             onApp { app, _ -> app.session!!.usePower(power) }
             assertTrue("shield on", onApp { app, _ -> app.session!!.world.player.shield > 0f })
             shot("51_mod_power_active")
@@ -1195,7 +1197,7 @@ class GameFlowTest {
         onApp { app, _ -> app.settings.toggleLoadout(P.SHIELD.id); app.settings.toggleLoadout(P.DASH.id) }
         startArena()
         assertTrue("shield in the loadout", device.wait(Until.hasObject(By.desc("SHIELD")), 10_000))
-        assertTrue("dash in the loadout", device.hasObject(By.desc("DASH")))
+        assertTrue("dash in the loadout", device.wait(Until.hasObject(By.desc("DASH")), 5_000))
         assertFalse("magnet is not in the loadout", device.hasObject(By.desc("MAGNET")))
         assertFalse("freeze is not in the loadout", device.hasObject(By.desc("FREEZE")))
         shot("53_power_loadout")
@@ -1206,13 +1208,14 @@ class GameFlowTest {
         // Strip: everything is in one row (the visible ones can be tapped).
         onApp { app, _ -> app.settings.updatePowerStyle(com.ncorti.kotlin.template.app.game.PowerBar.STRIP) }
         assertTrue("strip shows shield", device.wait(Until.hasObject(By.desc("SHIELD")), 5_000))
-        assertTrue("strip shows magnet", device.hasObject(By.desc("MAGNET")))
+        assertTrue("strip shows magnet", device.wait(Until.hasObject(By.desc("MAGNET")), 5_000))
         shot("54_power_strip")
 
         // Cycle: one power at a time, the arrows switch it.
         onApp { app, _ -> app.settings.updatePowerStyle(com.ncorti.kotlin.template.app.game.PowerBar.CYCLE) }
         assertTrue("next arrow", device.wait(Until.hasObject(By.desc("NEXT POWER")), 5_000))
-        assertTrue("previous arrow", device.hasObject(By.desc("PREVIOUS POWER")))
+        assertTrue("previous arrow", device.wait(Until.hasObject(By.desc("PREVIOUS POWER")), 5_000))
+        assertTrue("only the first power is left", device.wait(Until.gone(By.desc("MAGNET")), 5_000))
         val first = listOf("SHIELD", "MAGNET", "FREEZE", "DASH").first { device.hasObject(By.desc(it)) }
         assertEquals("only one power button in Cycle", 1, listOf("SHIELD", "MAGNET", "FREEZE", "DASH").count { device.hasObject(By.desc(it)) })
         device.findObject(By.desc("NEXT POWER")).click()
@@ -1227,6 +1230,6 @@ class GameFlowTest {
         // Classic: all of them.
         onApp { app, _ -> app.settings.updatePowerStyle(com.ncorti.kotlin.template.app.game.PowerBar.CLASSIC) }
         assertTrue(device.wait(Until.hasObject(By.desc("FREEZE")), 5_000))
-        assertTrue(device.hasObject(By.desc("MAGNET")) && device.hasObject(By.desc("SHIELD")) && device.hasObject(By.desc("DASH")))
+        assertTrue(device.wait(Until.hasObject(By.desc("MAGNET")), 5_000) && device.wait(Until.hasObject(By.desc("SHIELD")), 5_000) && device.wait(Until.hasObject(By.desc("DASH")), 5_000))
     }
 }
