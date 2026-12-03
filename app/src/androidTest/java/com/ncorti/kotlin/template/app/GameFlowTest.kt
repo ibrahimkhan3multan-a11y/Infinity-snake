@@ -1146,8 +1146,12 @@ class GameFlowTest {
 
             // The mod power works in a match: shield + dash.
             assertTrue("mod power ready", onApp { app, _ -> app.session!!.powerReady(power) })
-            onApp { app, _ -> app.session!!.usePower(power) }
-            assertTrue("shield on", onApp { app, _ -> app.session!!.world.player.shield > 0f })
+            // Fire and read in one main-thread step: a slow emulator can hold the next call for longer than the 3 s shield.
+            val shieldOn = onApp { app, _ ->
+                app.session!!.usePower(power)
+                app.session!!.world.player.shield > 0f
+            }
+            assertTrue("shield on", shieldOn)
             shot("51_mod_power_active")
         } finally {
             onApp { app, _ -> app.settings.updateModMode(""); app.settings.mods.delete("neon-pack") }
