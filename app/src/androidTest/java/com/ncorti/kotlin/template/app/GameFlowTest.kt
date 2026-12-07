@@ -925,6 +925,8 @@ class GameFlowTest {
         click("MODES")
         waitFor("Game Modes")
         shot("20_modes_screen")
+        // The Snake Race card sits above the mode list now, so scroll down to the list.
+        assertTrue(scrollDownTo("BOMB RAIN"))
         click("BOMB RAIN")
         assertEquals(1, onApp { app, _ -> app.settings.gameMode })
         onApp { app, _ -> app.back() }
