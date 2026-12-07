@@ -58,7 +58,9 @@ class RaceWheelAchievementsTest {
         }
         // Slice 0 sits at the pointer with no turning.
         assertEquals(0, Wheel.segmentAt(0f))
-        assertEquals(9, Wheel.segmentAt(-1f))
+        // Turning clockwise by 1 degree brings the last slice up to the pointer.
+        assertEquals(9, Wheel.segmentAt(1f))
+        assertEquals(0, Wheel.segmentAt(-1f))
         assertEquals(1, Wheel.segmentAt(-40f))
     }
 
