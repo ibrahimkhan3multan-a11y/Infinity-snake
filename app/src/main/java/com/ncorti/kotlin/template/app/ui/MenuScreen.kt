@@ -81,6 +81,8 @@ fun MenuScreen(app: AppState) {
                 // ------------------------------------------------ top bar
                 Row(Modifier.fillMaxWidth().height(54.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     RoundIconButton("Settings", { app.open(Screen.SETTINGS) }) { GearIcon() }
+                    RoundIconButton("Achievements", { app.open(Screen.ACHIEVEMENTS) }) { Text("🏆", fontSize = 20.sp) }
+                    RoundIconButton("Spin the Wheel", { app.open(Screen.WHEEL) }) { Text("🎡", fontSize = 20.sp) }
                     NamePill(app) { editingName = true }
                     if (wide) {
                         Text(

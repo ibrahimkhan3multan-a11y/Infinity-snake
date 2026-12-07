@@ -1236,4 +1236,129 @@ class GameFlowTest {
         assertTrue(device.wait(Until.hasObject(By.desc("FREEZE")), 5_000))
         assertTrue(device.wait(Until.hasObject(By.desc("MAGNET")), 5_000) && device.wait(Until.hasObject(By.desc("SHIELD")), 5_000) && device.wait(Until.hasObject(By.desc("DASH")), 5_000))
     }
+
+    @Test
+    fun wheelRulesFreeSpinsBuyingAndEmpty() {
+        onApp { app, _ ->
+            val st = app.settings
+            assertEquals(5, st.freeSpinsLeft())
+            assertEquals(0, st.bonusSpins)
+            repeat(5) { assertNotNull(st.spinWheel(kotlin.random.Random(it))) }
+            assertEquals("the 5 free spins are used up", 0, st.freeSpinsLeft())
+            // Prizes may have added spins; either way what is left is exactly the owned ones.
+            assertEquals(st.bonusSpins, st.spinsAvailable())
+            while (st.spinsAvailable() > 0) st.spinWheel(kotlin.random.Random(7))
+            assertEquals(null, st.spinWheel(kotlin.random.Random(1)))
+            st.devSetCoins(150)
+            assertFalse("150 coins is not enough for a spin", st.buySpin())
+            assertEquals(150, st.coins)
+            st.devSetCoins(250)
+            assertTrue(st.buySpin())
+            assertEquals(50, st.coins)
+            assertEquals(1, st.bonusSpins)
+            st.grantSpins(2)
+            assertEquals(3, st.bonusSpins)
+        }
+    }
+
+    @Test
+    fun wheelScreenSpinsAndShowsThePrize() {
+        onApp { app, _ -> app.settings.devSetCoins(400) }
+        assertTrue(device.wait(Until.hasObject(By.desc("Spin the Wheel")), 10_000))
+        device.findObject(By.desc("Spin the Wheel")).click()
+        waitFor("FREE TODAY: 5 / 5")
+        shot("60_wheel")
+        click("SPIN")
+        assertTrue("a prize is shown", device.wait(Until.hasObject(By.textStartsWith("You won:")), 30_000))
+        shot("61_wheel_prize")
+        assertTrue(device.wait(Until.hasObject(By.textStartsWith("FREE TODAY: 4")), 5_000))
+        click("BUY A SPIN  ·  200 coins")
+        assertTrue(device.wait(Until.hasObject(By.textStartsWith("SPINS OWNED:")), 5_000))
+        assertTrue("a spin was bought", onApp { app, _ -> app.settings.bonusSpins >= 1 })
+    }
+
+    @Test
+    fun achievementsScreenListsThemAllAndEarnedOnesCount() {
+        onApp { app, _ ->
+            val st = app.settings
+            st.recordRace(1, 45f, 2)
+            val s = st.achStats()
+            assertEquals(1, s.raceWins)
+            assertEquals(1, s.racesPlayed)
+            assertEquals(450, s.bestRaceTenths)
+            assertTrue("race_win_1" in st.achUnlocked)
+            assertTrue("race_1" in st.achUnlocked)
+            assertTrue("race_fast_60" in st.achUnlocked)
+            assertFalse("race_fast_40" in st.achUnlocked)
+            // A huge run earns the mythic one-snake-army and pays its spins.
+            val before = st.bonusSpins
+            st.recordAchievementRun(com.ncorti.kotlin.template.app.game.RunStats(900, 50, 400, 12, 120, false), true)
+            assertTrue("run_kills_50" in st.achUnlocked)
+            assertTrue("mythic pays spins", st.bonusSpins >= before + 5)
+            assertTrue(st.achToasts.isNotEmpty())
+        }
+        assertTrue(device.wait(Until.hasObject(By.textContains("ACHIEVEMENT")), 5_000))
+        shot("62_achievement_toast")
+        onApp { app, _ -> app.open(Screen.ACHIEVEMENTS) }
+        waitFor("Achievements")
+        assertTrue(device.wait(Until.hasObject(By.textContains(" / ${com.ncorti.kotlin.template.app.game.Achievements.TOTAL} earned")), 5_000))
+        assertTrue("an earned one is listed", scrollDownTo("Winner!"))
+        shot("63_achievements")
+        assertTrue("a locked mythic one is listed", scrollDownTo("Racing Legend"))
+    }
+
+    @Test
+    fun snakeRaceCountsDownRacesAndPaysTheWinnerASpin() {
+        click("MODES")
+        waitFor("START RACE")
+        shot("64_modes_race")
+        click("START RACE")
+        waitFor("BOOST")
+        val race = onApp { app, _ -> app.session!!.race!! }
+        assertEquals(8, onApp { app, _ -> app.session!!.world.snakes.size })
+        // Wait for GO (the emulator is slow, so give it plenty of time).
+        val end = System.currentTimeMillis() + 30_000
+        while (!race.started && System.currentTimeMillis() < end) Thread.sleep(100)
+        assertTrue("the countdown ended", race.started)
+        shot("65_race_go")
+        assertTrue("race HUD shows the standings", device.wait(Until.hasObject(By.text("STANDINGS")), 10_000))
+        // Nobody can be eliminated in a race.
+        assertTrue(onApp { app, _ -> app.session!!.world.snakes.all { it.alive } })
+        // Put the player on the last gate's doorstep with every other gate passed, and let it cross.
+        onApp { app, _ ->
+            val w = app.session!!.world
+            val p = w.player
+            val g = race.gateCount - 1
+            race.reached[0] = g
+            val a = kotlin.math.atan2(race.gateY(g) - p.ys[0], race.gateX(g) - p.xs[0])
+            p.place(race.gateX(g) - kotlin.math.cos(a) * 120f, race.gateY(g) - kotlin.math.sin(a) * 120f, a, Cfg.START_MASS)
+            race.prime(w)
+        }
+        assertTrue("won the race", device.wait(Until.hasObject(By.text("YOU WON THE RACE!")), 20_000))
+        shot("66_race_result")
+        assertTrue(device.hasObject(By.text("+1 free spin of the wheel!")))
+        onApp { app, _ ->
+            val st = app.settings
+            assertTrue("winner got a spin", st.bonusSpins >= 1)
+            assertTrue("winner got coins", st.coins >= 120)
+            assertTrue("race_win_1" in st.achUnlocked)
+        }
+        click("SPIN THE WHEEL")
+        waitFor("FREE TODAY: 5 / 5")
+        click("SPIN")
+        assertTrue("prize shown", device.wait(Until.hasObject(By.textStartsWith("You won:")), 30_000))
+    }
+
+    @Test
+    fun raceAgainGivesANewMap() {
+        val maps = HashSet<String>()
+        repeat(3) {
+            onApp { app, _ -> app.startRace() }
+            waitFor("BOOST")
+            val r = onApp { app, _ -> app.session!!.race!! }
+            maps.add("${r.seed}")
+            assertTrue(r.gateCount in 8..12)
+        }
+        assertEquals("every race is a new map", 3, maps.size)
+    }
 }

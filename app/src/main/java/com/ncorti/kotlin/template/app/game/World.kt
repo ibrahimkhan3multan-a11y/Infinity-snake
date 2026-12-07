@@ -14,6 +14,8 @@ interface WorldListener {
     fun onThunder(fromX: Float, fromY: Float, toX: Float, toY: Float) {}
     fun onPhoenix(snake: Snake) {}
     fun onGoldRush(snake: Snake) {}
+    /** The race countdown reached zero. */
+    fun onRaceGo() {}
 }
 
 /**
@@ -84,6 +86,55 @@ class World(
             field = v
             if (mode != GameMode.SHRINK || radius >= was - 0.5f) radius = v
         }
+
+    /** Non-null while a Snake Race is running: no eliminations, snakes steer for the gates. */
+    var race: Race? = null
+        private set
+
+    /**
+     * Turns this world into a race: loads the map, lines everyone up behind the start line, and puts
+     * a haste orb and an energy cell on every leg of the course as boost pads.
+     */
+    fun startRace(r: Race) {
+        race = r
+        arena = r.arena
+        radius = r.arena
+        clearFood()
+        val h = r.startHeading
+        val ca = cos(h)
+        val sa = sin(h)
+        for (k in snakes.indices) {
+            val s = snakes[k]
+            val slot = when (k) { 0 -> 1; 1 -> 0; else -> k }
+            val row = slot / 4
+            val col = slot % 4
+            val side = (col - 1.5f) * 85f
+            val back = row * 120f
+            s.place(r.startX - ca * back - sa * side, r.startY - sa * back + ca * side, h, startMass)
+            s.grace = 0f
+            s.thinkTimer = 0f
+        }
+        var ax = r.startX
+        var ay = r.startY
+        for (g in 0 until r.gateCount) {
+            val bx = r.gateX(g)
+            val by = r.gateY(g)
+            val dx = bx - ax
+            val dy = by - ay
+            val len = sqrt(dx * dx + dy * dy).coerceAtLeast(1f)
+            val nx = -dy / len
+            val ny = dx / len
+            val side = if (g % 2 == 0) 110f else -110f
+            val a = Pellets.kind(Pellets.HASTE)
+            val b = Pellets.kind(Pellets.ENERGY)
+            addFood(ax + dx * 0.38f + nx * side, ay + dy * 0.38f + ny * side, 1f, a.color, a.id)
+            addFood(ax + dx * 0.70f - nx * side, ay + dy * 0.70f - ny * side, 1f, b.color, b.id)
+            ax = bx
+            ay = by
+        }
+        r.prime(this)
+        rebuildBoard()
+    }
 
     /** Everybody's speed multiplier (Food Frenzy). */
     var speedMul = 1f
@@ -434,6 +485,12 @@ class World(
 
     fun step(dt: Float) {
         time += dt
+        val rc = race
+        if (rc != null && !rc.started) {
+            // Race countdown: everybody waits behind the line.
+            if (rc.tickCountdown(dt)) listener?.onRaceGo()
+            return
+        }
         val n = snakes.size
         for (i in 0 until n) killer[i] = NONE
         stepMode(dt, n)
@@ -498,6 +555,8 @@ class World(
             }
         }
 
+        rc?.afterMove(this, dt)
+
         for (i in 0 until n) {
             val s = snakes[i]
             if (s.alive && killer[i] == NONE) eatFood(s)
@@ -523,6 +582,7 @@ class World(
     }
 
     private fun collisions(n: Int) {
+        if (race != null) return // racers pass through each other: nobody is eliminated
         for (i in 0 until n) {
             val a = snakes[i]
             if (!a.alive || a.grace > 0f || a.shield > 0f || a.ghost > 0f || killer[i] != NONE) continue

@@ -80,6 +80,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ncorti.kotlin.template.app.AppState
 import com.ncorti.kotlin.template.app.GameSession
+import com.ncorti.kotlin.template.app.RaceResult
+import com.ncorti.kotlin.template.app.Screen
+import com.ncorti.kotlin.template.app.game.Race
 import com.ncorti.kotlin.template.app.game.Cfg
 import com.ncorti.kotlin.template.app.game.Power
 import com.ncorti.kotlin.template.app.game.PowerBar
@@ -230,9 +233,9 @@ fun GameScreen(app: AppState, session: GameSession) {
                 Minimap(session) { showMap = true }
             }
 
-            if (session.world.mode != 0) {
+            if (session.world.mode != 0 || session.isRace) {
                 Text(
-                    session.modeName.uppercase(),
+                    session.modeName.uppercase() + (session.race?.let { "  ·  " + it.themeInfo.name.uppercase() } ?: ""),
                     color = Neon.Amber,
                     fontWeight = FontWeight.Black,
                     fontSize = 11.sp,
@@ -337,12 +340,16 @@ fun GameScreen(app: AppState, session: GameSession) {
             }
             BoostButton(session, Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 4.dp))
             EntryOverlay(session)
+            RaceCountdown(session)
         }
 
         // ---------------------------------------------------------------- overlays
         if (showMap && !session.over) MapOverlay(session) { showMap = false }
         val result = session.result
-        if (session.over && result != null) {
+        val raceResult = session.raceResult
+        if (session.over && raceResult != null) {
+            RaceResultPanel(app, raceResult)
+        } else if (session.over && result != null) {
             Scrim {
                 var shown by remember { mutableStateOf(false) }
                 LaunchedEffect(Unit) { shown = true }
@@ -439,7 +446,7 @@ fun GameScreen(app: AppState, session: GameSession) {
                         NeonButton("LEAVE ROOM", { app.toMenu() }, Modifier.fillMaxWidth(), primary = false)
                     } else {
                         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            NeonButton("RESTART", { app.startGame(session.solo) }, Modifier.weight(1f), primary = false)
+                            NeonButton("RESTART", { if (session.isRace) app.startRace() else app.startGame(session.solo) }, Modifier.weight(1f), primary = false)
                             NeonButton("MAIN MENU", { app.toMenu() }, Modifier.weight(1f), primary = false)
                         }
                     }
@@ -545,9 +552,19 @@ private fun StatsPanel(session: GameSession) {
             )
             Text("SCORE", color = Neon.Dim, fontSize = 10.sp, letterSpacing = 1.sp, modifier = Modifier.padding(bottom = 5.dp))
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            MiniStat("LENGTH", session.hudLength.toString())
-            if (!session.solo) MiniStat("RANK", "#${session.hudRank}/${session.hudAlive}")
+        val race = session.race
+        if (race != null) {
+            val t = session.hudRaceTime.toInt()
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MiniStat("PLACE", "${session.hudPlace}/${Race.RACERS}")
+                MiniStat("GATE", "${minOf(session.hudGate + 1, race.gateCount)}/${race.gateCount}")
+                MiniStat("TIME", "%d:%02d".format(t / 60, t % 60))
+            }
+        } else {
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                MiniStat("LENGTH", session.hudLength.toString())
+                if (!session.solo) MiniStat("RANK", "#${session.hudRank}/${session.hudAlive}")
+            }
         }
     }
 }
@@ -580,6 +597,12 @@ private fun Minimap(session: GameSession, onOpen: () -> Unit) {
         for (bi in 0 until world.bombCount) {
             drawCircle(Color(0xFFFF4545), 2.6.dp.toPx(), Offset(c.x + world.bx[bi] * k, c.y + world.by[bi] * k))
         }
+        session.race?.let { r ->
+            for (g in 0 until r.gateCount) {
+                val col = if (g == r.reached[0]) Color.White else Color(r.themeInfo.gate).copy(alpha = if (g < r.reached[0]) 0.2f else 0.7f)
+                drawCircle(col, if (g == r.reached[0]) 3.2.dp.toPx() else 2.dp.toPx(), Offset(c.x + r.gateX(g) * k, c.y + r.gateY(g) * k))
+            }
+        }
         // The area currently on screen.
         val vw = session.viewW / session.zoom * k
         val vh = session.viewH / session.zoom * k
@@ -610,14 +633,20 @@ private fun Leaderboard(session: GameSession, myName: String, modifier: Modifier
             .background(Color(0x66000000))
             .padding(horizontal = 10.dp, vertical = 6.dp),
     ) {
-        Text("LEADERBOARD", color = Neon.Dim, fontSize = 9.sp, letterSpacing = 1.sp)
+        val race = session.race
+        Text(if (race != null) "STANDINGS" else "LEADERBOARD", color = Neon.Dim, fontSize = 9.sp, letterSpacing = 1.sp)
         var meShown = false
         board.take(6).forEachIndexed { i, e ->
             if (e.isYou) meShown = true
-            BoardRow("${i + 1}. ${e.name}", e.score.toString(), e.isYou, crown = i == 0)
+            val shown = if (race == null) e.score.toString() else if (e.score >= race.gateCount) "FIN" else "${e.score}/${race.gateCount}"
+            BoardRow("${i + 1}. ${e.name}", shown, e.isYou, crown = i == 0)
         }
-        if (!meShown && !session.solo && session.world.player.alive) {
-            BoardRow("${session.hudRank}. $myName", session.hudScore.toString(), true)
+        if (!meShown && (race != null || !session.solo) && session.world.player.alive) {
+            BoardRow(
+                "${session.hudRank}. $myName",
+                if (race == null) session.hudScore.toString() else "${session.hudGate}/${race.gateCount}",
+                true,
+            )
         }
     }
 }
@@ -866,5 +895,102 @@ private fun ResultRow(label: String, value: String) {
     ) {
         Text(label, color = Neon.Dim, fontSize = 13.sp, modifier = Modifier.weight(1f))
         Text(value, color = Neon.Text, fontWeight = FontWeight.Black, fontSize = 13.sp, textAlign = TextAlign.End)
+    }
+}
+
+
+private fun ordinal(n: Int): String = when {
+    n % 100 in 11..13 -> "${n}TH"
+    n % 10 == 1 -> "${n}ST"
+    n % 10 == 2 -> "${n}ND"
+    n % 10 == 3 -> "${n}RD"
+    else -> "${n}TH"
+}
+
+/** The big 3 - 2 - 1 - GO! in the middle of the screen at the start of a race. */
+@Composable
+private fun RaceCountdown(session: GameSession) {
+    val call = session.raceCall
+    if (call.isEmpty()) return
+    var shown by remember(call) { mutableStateOf(false) }
+    LaunchedEffect(call) { shown = true }
+    val sc by animateFloatAsState(if (shown) 1f else 1.9f, tween(380), label = "countdown")
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Text(
+            call,
+            color = if (call == "GO!") Neon.Lime else Color.White,
+            fontSize = if (call == "GO!") 84.sp else 96.sp,
+            fontWeight = FontWeight.Black,
+            modifier = Modifier.graphicsLayer {
+                scaleX = sc
+                scaleY = sc
+                alpha = (2f - sc).coerceIn(0.2f, 1f)
+            },
+        )
+    }
+}
+
+/** What you see when a Snake Race ends: your place, time, reward (and a free spin if you won), standings. */
+@Composable
+private fun RaceResultPanel(app: AppState, r: RaceResult) {
+    Scrim {
+        var shown by remember { mutableStateOf(false) }
+        LaunchedEffect(Unit) { shown = true }
+        val enter by animateFloatAsState(
+            if (shown) 1f else 0.7f,
+            spring(dampingRatio = 0.55f, stiffness = Spring.StiffnessLow),
+            label = "raceEnter",
+        )
+        val won = r.place == 1 && r.finished
+        Row(
+            Modifier
+                .widthIn(max = 680.dp)
+                .fillMaxWidth()
+                .padding(16.dp)
+                .graphicsLayer {
+                    scaleX = enter
+                    scaleY = enter
+                    alpha = ((enter - 0.7f) / 0.3f).coerceIn(0f, 1f)
+                },
+            horizontalArrangement = Arrangement.spacedBy(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    if (won) "YOU WON THE RACE!" else if (r.finished) "${ordinal(r.place)} PLACE" else "TIME UP  ·  ${ordinal(r.place)}",
+                    color = if (won) Neon.Lime else Neon.Pink,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.Black,
+                )
+                Text(r.mapName.uppercase(), color = Neon.Dim, fontSize = 11.sp, letterSpacing = 1.sp)
+                ResultRow("Time", "%.1f s".format(r.seconds))
+                ResultRow("Place", "${r.place} of ${r.racers}")
+                ResultRow("Coins earned", "+${r.coins}")
+                if (r.wonSpin) {
+                    Text("+1 free spin of the wheel!", color = Neon.Amber, fontSize = 14.sp, fontWeight = FontWeight.Black)
+                }
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                r.rows.take(4).forEach { row ->
+                    Text(
+                        "${row.place}. ${row.name}  " + (row.seconds?.let { "%.1f s".format(it) } ?: "racing"),
+                        color = if (row.isYou) Neon.Cyan else Neon.Text,
+                        fontSize = 12.sp,
+                        fontWeight = if (row.isYou) FontWeight.Bold else FontWeight.Normal,
+                        maxLines = 1,
+                    )
+                }
+                if (r.wonSpin) {
+                    NeonButton(
+                        "SPIN THE WHEEL",
+                        { app.toMenu(); app.open(Screen.WHEEL) },
+                        Modifier.fillMaxWidth(),
+                        accent = Neon.Amber,
+                    )
+                }
+                NeonButton("RACE AGAIN", { app.startRace() }, Modifier.fillMaxWidth(), primary = !r.wonSpin, accent = Neon.Pink)
+                NeonButton("MAIN MENU", { app.toMenu() }, Modifier.fillMaxWidth(), primary = false)
+            }
+        }
     }
 }

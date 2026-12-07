@@ -6,7 +6,13 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.ncorti.kotlin.template.app.game.AchStats
+import com.ncorti.kotlin.template.app.game.Achievement
+import com.ncorti.kotlin.template.app.game.Achievements
 import com.ncorti.kotlin.template.app.game.Cfg
+import com.ncorti.kotlin.template.app.game.Race
+import com.ncorti.kotlin.template.app.game.SpinResult
+import com.ncorti.kotlin.template.app.game.Wheel
 import com.ncorti.kotlin.template.app.game.Challenge
 import com.ncorti.kotlin.template.app.game.KillFx
 import com.ncorti.kotlin.template.app.game.KillFxs
@@ -147,6 +153,8 @@ class Settings(context: Context) {
         dailyDay = today()
         coins += DAILY_COINS
         sp.edit().putInt("daily_day", dailyDay).putInt("coins", coins).apply()
+        addStat("daily", 1)
+        checkAchievements()
         return DAILY_COINS
     }
 
@@ -338,6 +346,236 @@ class Settings(context: Context) {
     }
 
 
+    // ---------------------------------------------------------------- stats and achievements
+
+    private fun stat(key: String): Int = sp.getInt("st_$key", 0)
+    private fun setStat(key: String, v: Int) { sp.edit().putInt("st_$key", v).apply() }
+    private fun addStat(key: String, d: Int) = setStat(key, stat(key) + d)
+    private fun bestStat(key: String, v: Int) { if (v > stat(key)) setStat(key, v) }
+
+    /** Ids of the achievements earned so far. */
+    var achUnlocked by mutableStateOf((sp.getString("ach", "") ?: "").split(",").filter { it.isNotEmpty() }.toSet())
+        private set
+
+    /** Newly earned achievements waiting to be announced (the toast takes them one at a time). */
+    val achToasts = androidx.compose.runtime.mutableStateListOf<Achievement>()
+
+    fun achStats(): AchStats = AchStats(
+        games = gamesPlayed,
+        highScore = highScore,
+        bestRank = bestRank,
+        totalKills = stat("kills"),
+        totalFood = stat("food"),
+        totalPowers = stat("powers"),
+        totalSeconds = stat("seconds"),
+        bestKills = stat("best_kills"),
+        bestFood = stat("best_food"),
+        bestSeconds = stat("best_seconds"),
+        bestPowers = stat("best_powers"),
+        onlineGames = stat("online"),
+        nightRuns = stat("night"),
+        earlyRuns = stat("early"),
+        peakCoins = maxOf(stat("peak"), coins),
+        skinsOwned = unlocked.size,
+        powersUnlocked = Powers.all.count { powerLevel(it.id) >= 1 },
+        powersMaxed = Powers.all.count { powerLevel(it.id) >= Powers.MAX_LEVEL },
+        fxOwned = killFxOwned.size,
+        tankLevel = tankLevel,
+        rebirths = rebirths,
+        dailyClaims = stat("daily"),
+        questsClaimed = stat("quests"),
+        modsInstalled = mods.mods.size,
+        customSkins = customSkins.size,
+        customPowerStyle = powerStyle != 0,
+        spins = stat("spins"),
+        jackpots = stat("jackpots"),
+        wheelPrizes = stat("prizes"),
+        racesPlayed = stat("races"),
+        raceWins = stat("race_wins"),
+        racePodiums = stat("race_podiums"),
+        bestRaceTenths = stat("race_best"),
+        bestRaceStreak = stat("race_streak_best"),
+        raceThemesWon = Integer.bitCount(stat("race_themes")),
+        unlocked = achUnlocked.size,
+    )
+
+    /**
+     * Awards every achievement whose rule now holds. Rare ones also pay free wheel spins (never
+     * coins, so nothing else you own changes). Returns the newly earned ones.
+     */
+    fun checkAchievements(): List<Achievement> {
+        if (coins > stat("peak")) setStat("peak", coins)
+        val fresh = ArrayList<Achievement>()
+        var changed = true
+        while (changed) {
+            changed = false
+            val stats = achStats()
+            for (a in Achievements.all) {
+                if (a.id in achUnlocked || !a.check(stats)) continue
+                achUnlocked = achUnlocked + a.id
+                fresh.add(a)
+                if (a.spinReward > 0) bonusSpins += a.spinReward
+                changed = true
+            }
+        }
+        if (fresh.isNotEmpty()) {
+            sp.edit().putString("ach", achUnlocked.joinToString(",")).putInt("spins_bonus", bonusSpins).apply()
+            // After an update a lot can unlock at once: announce only the three rarest.
+            achToasts.addAll(fresh.sortedBy { it.percent }.take(3))
+        }
+        return fresh
+    }
+
+    /** Adds a finished arena run to the lifetime totals and awards achievements. */
+    fun recordAchievementRun(run: RunStats, solo: Boolean) {
+        addStat("kills", run.kills)
+        addStat("food", run.food)
+        addStat("powers", run.powers)
+        addStat("seconds", run.seconds)
+        bestStat("best_kills", run.kills)
+        bestStat("best_food", run.food)
+        bestStat("best_seconds", run.seconds)
+        bestStat("best_powers", run.powers)
+        if (run.online) addStat("online", 1)
+        val hour = java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY)
+        if (hour in 0..3) addStat("night", 1)
+        if (hour in 5..6) addStat("early", 1)
+        checkAchievements()
+    }
+
+    // ---------------------------------------------------------------- spin the wheel
+
+    /** Spins you own (bought, won in races, or earned from achievements), on top of the free daily ones. */
+    var bonusSpins by mutableIntStateOf(sp.getInt("spins_bonus", 0))
+        private set
+    private var wheelDay by mutableIntStateOf(sp.getInt("wheel_day", -1))
+    private var wheelUsed by mutableIntStateOf(sp.getInt("wheel_used", 0))
+
+    /** Free spins left today; they come back every day. */
+    fun freeSpinsLeft(): Int =
+        if (wheelDay != today()) Wheel.DAILY_FREE else (Wheel.DAILY_FREE - wheelUsed).coerceAtLeast(0)
+
+    fun spinsAvailable(): Int = freeSpinsLeft() + bonusSpins
+
+    /** Buys one spin for [Wheel.BUY_COST] coins. False if you can't afford it. */
+    fun buySpin(): Boolean {
+        if (coins < Wheel.BUY_COST) return false
+        coins -= Wheel.BUY_COST
+        bonusSpins += 1
+        sp.edit().putInt("coins", coins).putInt("spins_bonus", bonusSpins).apply()
+        return true
+    }
+
+    fun grantSpins(n: Int) {
+        if (n <= 0) return
+        bonusSpins += n
+        sp.edit().putInt("spins_bonus", bonusSpins).apply()
+    }
+
+    /**
+     * Uses one spin (the free daily ones first) and gives the prize right away; the wheel on screen
+     * only animates toward the slice returned. Null if you have no spins left.
+     */
+    fun spinWheel(rnd: kotlin.random.Random): SpinResult? {
+        if (spinsAvailable() <= 0) return null
+        if (freeSpinsLeft() > 0) {
+            if (wheelDay != today()) {
+                wheelDay = today()
+                wheelUsed = 0
+            }
+            wheelUsed += 1
+        } else {
+            bonusSpins -= 1
+        }
+        val idx = Wheel.pick(rnd)
+        val seg = Wheel.segments[idx]
+        var prize = false
+        fun coinsText(n: Int): String { coins += n; return "+$n coins" }
+        val text = when (seg.kind) {
+            Wheel.Kind.COINS -> coinsText(seg.amount)
+            Wheel.Kind.SPIN -> { bonusSpins += seg.amount; "+${seg.amount} free spin" }
+            Wheel.Kind.SKIN -> {
+                val locked = Skins.all.filter { it.cost > 0 && it.id !in unlocked }
+                if (locked.isEmpty()) {
+                    coinsText(Wheel.FALLBACK_COINS) + " (you own every skin)"
+                } else {
+                    val skin = locked[rnd.nextInt(locked.size)]
+                    unlocked = unlocked + skin.id
+                    sp.edit().putString("unlocked", unlocked.joinToString(",")).apply()
+                    prize = true
+                    "Skin unlocked: ${skin.name}"
+                }
+            }
+            Wheel.Kind.POWER -> {
+                val open = Powers.all.filter { powerLevel(it.id) < Powers.MAX_LEVEL }
+                if (open.isEmpty()) {
+                    coinsText(Wheel.FALLBACK_COINS) + " (every power is maxed)"
+                } else {
+                    val p = open[rnd.nextInt(open.size)]
+                    val level = powerLevel(p.id) + 1
+                    powers = powers + (p.id to level)
+                    sp.edit().putInt("plevel_${p.id}", level).apply()
+                    prize = true
+                    if (level == 1) "Power unlocked: ${p.name}" else "${p.name} upgraded to level $level"
+                }
+            }
+            Wheel.Kind.FX -> {
+                val locked = KillFxs.all.filter { it.cost > 0 && it.id !in killFxOwned }
+                if (locked.isEmpty()) {
+                    coinsText(Wheel.FALLBACK_COINS) + " (you own every animation)"
+                } else {
+                    val fx = locked[rnd.nextInt(locked.size)]
+                    killFxOwned = killFxOwned + fx.id
+                    sp.edit().putString("killfx_owned", killFxOwned.joinToString(",")).apply()
+                    prize = true
+                    "Kill animation unlocked: ${fx.name}"
+                }
+            }
+        }
+        sp.edit()
+            .putInt("coins", coins)
+            .putInt("spins_bonus", bonusSpins)
+            .putInt("wheel_day", wheelDay)
+            .putInt("wheel_used", wheelUsed)
+            .apply()
+        addStat("spins", 1)
+        if (idx == Wheel.JACKPOT_INDEX) addStat("jackpots", 1)
+        if (prize) addStat("prizes", 1)
+        checkAchievements()
+        return SpinResult(idx, text)
+    }
+
+    // ---------------------------------------------------------------- snake race
+
+    /**
+     * Records a finished Snake Race: coins for the place (with your usual coin bonuses), and a free
+     * wheel spin for winning. Returns the coins earned.
+     */
+    fun recordRace(place: Int, seconds: Float, theme: Int): Int {
+        val mult = Rebirth.coinMultiplier(rebirths) + killFx.coinPercent / 100f
+        val earned = (Race.coinsFor(place) * mult).toInt()
+        coins += earned
+        sp.edit().putInt("coins", coins).apply()
+        addStat("races", 1)
+        if (place <= 3) addStat("race_podiums", 1)
+        if (place == 1) {
+            addStat("race_wins", 1)
+            val streak = stat("race_streak") + 1
+            setStat("race_streak", streak)
+            bestStat("race_streak_best", streak)
+            val tenths = (seconds * 10f).toInt().coerceAtLeast(1)
+            val best = stat("race_best")
+            if (best == 0 || tenths < best) setStat("race_best", tenths)
+            setStat("race_themes", stat("race_themes") or (1 shl theme.coerceIn(0, 30)))
+            grantSpins(Wheel.RACE_WIN_SPINS)
+        } else {
+            setStat("race_streak", 0)
+        }
+        checkAchievements()
+        return earned
+    }
+
+
     // ---------------------------------------------------------------- backup and restore
 
     /**
@@ -474,6 +712,8 @@ class Settings(context: Context) {
         }
         sp.edit().putInt("coins", coins).apply()
         saveQuests()
+        addStat("quests", 1)
+        checkAchievements()
         return granted
     }
 

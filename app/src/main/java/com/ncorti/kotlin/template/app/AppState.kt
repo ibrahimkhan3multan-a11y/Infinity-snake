@@ -23,7 +23,7 @@ object IntroState {
     @Volatile var played = false
 }
 
-enum class Screen { INTRO, MENU, PLAYING, SKINS, SHOP, SETTINGS, HOWTO, ONLINE, QUESTS, CODES, TESTER, REBIRTH, BACKUP, MODES, LAB, FX, MODS }
+enum class Screen { INTRO, MENU, PLAYING, SKINS, SHOP, SETTINGS, HOWTO, ONLINE, QUESTS, CODES, TESTER, REBIRTH, BACKUP, MODES, LAB, FX, MODS, WHEEL, ACHIEVEMENTS }
 
 /**
  * Process-wide UI state. The activity handles configuration changes itself (see the manifest), so
@@ -230,15 +230,28 @@ class AppState(
         screen = Screen.PLAYING
     }
 
+    /** Starts a Snake Race: offline only, a fresh map and course every time. */
+    fun startRace() {
+        session?.close()
+        stopLan()
+        audio.musicMode = MusicMode.GAME
+        audio.play(Sfx.START)
+        session = GameSession(this, false, null, raceRun = true)
+        screen = Screen.PLAYING
+    }
+
     fun toMenu() {
         session?.close()
         stopLan()
         audio.musicMode = MusicMode.MENU
         session = null
         screen = Screen.MENU
+        settings.checkAchievements()
     }
 
     fun open(target: Screen) {
+        // Catches achievements that came from things done outside a run (a mod, a skin, a setting).
+        if (target == Screen.ACHIEVEMENTS || target == Screen.MENU) settings.checkAchievements()
         screen = target
     }
 

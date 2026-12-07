@@ -20,7 +20,43 @@ object BotBrain {
         else -> 0.1f
     }
 
+    /** Snake Race: head for the next gate; harder bots boost more often and wobble less. */
+    private fun thinkRace(w: World, b: Snake, race: Race) {
+        val hx = b.xs[0]
+        val hy = b.ys[0]
+        var desired: Float
+        var boost = false
+        if (race.hasFinished(b.id)) {
+            desired = atan2(-hy, -hx)
+        } else {
+            val g = race.reached[b.id]
+            val dx = race.gateX(g) - hx
+            val dy = race.gateY(g) - hy
+            desired = atan2(dy, dx)
+            val dist = sqrt(dx * dx + dy * dy)
+            val straight = kotlin.math.abs(angleDiff(desired, b.angle)) < 0.35f
+            val need = when (b.level) {
+                0 -> 101f // never
+                1 -> 55f
+                else -> 30f
+            }
+            boost = straight && dist > 420f && b.energy > need
+        }
+        val wobble = when (b.level) {
+            0 -> 0.32f
+            1 -> 0.12f
+            else -> 0.03f
+        }
+        b.targetAngle = desired + (w.rnd.nextFloat() - 0.5f) * 2f * wobble
+        b.boosting = boost
+    }
+
     fun think(w: World, b: Snake) {
+        val race = w.race
+        if (race != null) {
+            thinkRace(w, b, race)
+            return
+        }
         val hx = b.xs[0]
         val hy = b.ys[0]
         val level = b.level

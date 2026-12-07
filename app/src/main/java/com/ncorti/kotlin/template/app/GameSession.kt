@@ -13,6 +13,7 @@ import com.ncorti.kotlin.template.app.game.GameMode
 import com.ncorti.kotlin.template.app.game.PI_F
 import com.ncorti.kotlin.template.app.game.Particles
 import com.ncorti.kotlin.template.app.game.Pellets
+import com.ncorti.kotlin.template.app.game.Race
 import com.ncorti.kotlin.template.app.game.Power
 import com.ncorti.kotlin.template.app.game.PowerState
 import com.ncorti.kotlin.template.app.game.Powers
@@ -49,6 +50,21 @@ class OnlineRoom(
 )
 
 class BoardEntry(val name: String, val score: Int, val isYou: Boolean)
+
+/** One line of the final standings in a Snake Race. [seconds] is null for someone who didn't finish. */
+class RaceRow(val name: String, val place: Int, val seconds: Float?, val isYou: Boolean)
+
+/** How a Snake Race ended for you. */
+class RaceResult(
+    val place: Int,
+    val racers: Int,
+    val seconds: Float,
+    val finished: Boolean,
+    val coins: Int,
+    val wonSpin: Boolean,
+    val mapName: String,
+    val rows: List<RaceRow>,
+)
 
 class RunResult(
     val score: Int,
@@ -93,13 +109,19 @@ class GameSession(
     val solo: Boolean,
     /** Non-null for an online room: this phone is either the host (runs the arena) or a guest. */
     val room: OnlineRoom? = null,
+    /** True for a Snake Race (offline only): new map every time, no eliminations. */
+    raceRun: Boolean = false,
 ) : WorldListener {
     private val settings = app.settings
     private val rnd = Random(System.nanoTime())
     private val isGuest = room != null && !room.isHost
 
     /** The selected mod game mode (offline only: online rooms always use the built-in modes). */
-    val modMode: ModMode? = if (room == null) ModModes.byId(settings.modModeId) else null
+    /** The course for a Snake Race, or null in an ordinary match. */
+    val race: Race? = if (raceRun && room == null) Race.generate(rnd, Race.RACERS) else null
+    val isRace: Boolean get() = race != null
+
+    val modMode: ModMode? = if (room == null && race == null) ModModes.byId(settings.modModeId) else null
 
     /** Mod pellets only spawn offline, so online players all see the same pellets. */
     private val pelletPool = Pellets.selectPool(room == null)
@@ -107,16 +129,17 @@ class GameSession(
     val world = World(
         rnd = rnd,
         botCount = when {
+            race != null -> Race.RACERS - 1
             room != null -> if (room.isHost) room.bots else 0
             modMode?.bots != null -> modMode?.bots ?: 0
             solo -> 0
             else -> Cfg.BOT_COUNT
         },
-        deadlyWalls = modMode?.walls ?: settings.walls,
+        deadlyWalls = if (race != null) false else modMode?.walls ?: settings.walls,
         playerSkin = Skins.byId(settings.selectedSkin),
         listener = null,
         ambientFood = when {
-            isGuest -> 0
+            isGuest || race != null -> 0
             else -> {
                 val a = modMode?.arena ?: Cfg.ARENA_SIZES[settings.arenaSize]
                 val mode = modMode?.base ?: settings.gameMode
@@ -125,9 +148,9 @@ class GameSession(
             }
         },
         playerName = settings.playerName,
-        arenaRadius = if (isGuest) Cfg.ARENA_RADIUS else modMode?.arena ?: Cfg.ARENA_SIZES[settings.arenaSize],
+        arenaRadius = race?.arena ?: if (isGuest) Cfg.ARENA_RADIUS else modMode?.arena ?: Cfg.ARENA_SIZES[settings.arenaSize],
         startMass = modMode?.startMass ?: Cfg.START_MASS,
-        specialChance = (Pellets.SPECIAL_CHANCE * (modMode?.specialPellets ?: 1f)).coerceAtMost(0.9f),
+        specialChance = if (race != null) 0f else (Pellets.SPECIAL_CHANCE * (modMode?.specialPellets ?: 1f)).coerceAtMost(0.9f),
     )
     private val host: HostLogic? = if (room != null && room.isHost) HostLogic(world, room.client) else null
     private val guest: GuestLogic? = if (isGuest) {
@@ -361,6 +384,17 @@ class GameSession(
         private set
     var hudBoard by mutableStateOf<List<BoardEntry>>(emptyList())
         private set
+    /** Snake Race HUD: your place, gates passed, clock (seconds), and the big countdown text ("3", "2", "1", "GO!"). */
+    var hudPlace by mutableIntStateOf(1)
+        private set
+    var hudGate by mutableIntStateOf(0)
+        private set
+    var hudRaceTime by mutableFloatStateOf(0f)
+        private set
+    var raceCall by mutableStateOf("")
+        private set
+    var raceResult by mutableStateOf<RaceResult?>(null)
+        private set
     /** Short event text such as "You eliminated Viper"; empty when nothing to show. */
     var banner by mutableStateOf("")
         private set
@@ -410,7 +444,9 @@ class GameSession(
 
     init {
         world.listener = this
-        if (!isGuest) {
+        if (race != null) {
+            world.startRace(race)
+        } else if (!isGuest) {
             world.mode = modMode?.base ?: settings.gameMode
             world.arena = modMode?.arena ?: Cfg.ARENA_SIZES[settings.arenaSize]
             modMode?.let { world.scaleSpeed(it.speed) }
@@ -420,7 +456,7 @@ class GameSession(
         val me = world.player
         me.maxEnergy = Powers.tankCapacity(settings.tankLevel)
         me.energy = me.maxEnergy
-        if (settings.devBigStart && guest == null) me.mass = 400f
+        if (settings.devBigStart && guest == null && race == null) me.mass = 400f
         if (guest == null) me.rush = Rebirth.startBoost(settings.rebirths)
         input.angle = world.player.angle
         camX = world.player.xs[0]
@@ -467,6 +503,7 @@ class GameSession(
         if (steps == 5) acc = 0f
 
         host?.afterFrame(dt)
+        tickRace(dt)
         particles.update(dt)
         updateFx(dt)
         tickPowers(dt)
@@ -660,6 +697,14 @@ class GameSession(
     var entryTitle = true
         private set
 
+    init {
+        // A race opens with its own countdown instead of the fly-in.
+        if (race != null) {
+            entryT = ENTRY_TIME
+            entryTitle = false
+        }
+    }
+
     private fun updateCamera(dt: Float, p: Snake) {
         val minDim = minOf(viewW, viewH)
         if (entryT < ENTRY_TIME && !paused && viewW > 0f) {
@@ -733,7 +778,7 @@ class GameSession(
     /** Activates a power if it is unlocked, off cooldown and you are alive. */
     fun usePower(power: Power) {
         val p = world.player
-        if (!p.alive || paused || over || !powerReady(power)) return
+        if (!p.alive || paused || over || race?.started == false || !powerReady(power)) return
         if (guest != null) {
             guest.requestPower(Powers.all.indexOf(power))
         } else {
@@ -773,6 +818,19 @@ class GameSession(
             hudBoard = g.board
             return
         }
+        val r = race
+        if (r != null) {
+            hudPlace = r.placeOf(world, 0)
+            hudGate = r.reached[0]
+            hudRaceTime = r.time
+            val order = (0 until Race.RACERS).sortedBy { r.placeOf(world, it) }
+            hudBoard = order.take(6).map { id -> BoardEntry(world.snakes[id].name, r.reached[id], id == 0) }
+            hudScore = world.player.score
+            hudLength = world.player.n
+            hudRank = hudPlace
+            hudAlive = Race.RACERS
+            return
+        }
         val p = world.player
         hudScore = p.score
         hudLength = p.n
@@ -786,6 +844,53 @@ class GameSession(
         hudBoard = list
     }
 
+    /** Snake Race: the 3-2-1-GO call, and the end of the race (you finish, or time runs out). */
+    private fun tickRace(dt: Float) {
+        val r = race ?: return
+        val call = when {
+            !r.started -> kotlin.math.ceil(r.countdown.toDouble()).toInt().coerceAtLeast(1).toString()
+            r.goFlash > 0f -> "GO!"
+            else -> ""
+        }
+        if (call != raceCall) {
+            raceCall = call
+            if (call == "GO!") {
+                app.audio.play(Sfx.START)
+                app.vibrate(40)
+            } else if (call.isNotEmpty()) {
+                app.audio.play(Sfx.CLICK)
+            }
+        }
+        if (!finalized && (r.hasFinished(0) || r.time >= Race.TIME_LIMIT)) finalizeRace(r)
+    }
+
+    private fun finalizeRace(r: Race) {
+        if (finalized) return
+        finalized = true
+        cancelRoute()
+        val finished = r.hasFinished(0)
+        val place = r.placeOf(world, 0)
+        val seconds = if (finished) r.finishTime[0] else r.time
+        // Running out of time never counts as a win.
+        val scored = if (finished) place else maxOf(place, 2)
+        val coins = settings.recordRace(scored, seconds, r.theme)
+        val order = (0 until Race.RACERS).sortedBy { r.placeOf(world, it) }
+        raceResult = RaceResult(
+            place = scored,
+            racers = Race.RACERS,
+            seconds = seconds,
+            finished = finished,
+            coins = coins,
+            wonSpin = finished && place == 1,
+            mapName = r.themeInfo.name,
+            rows = order.map { id ->
+                RaceRow(world.snakes[id].name, r.placeOf(world, id), if (r.hasFinished(id)) r.finishTime[id] else null, id == 0)
+            },
+        )
+        if (scored == 1) app.audio.play(Sfx.FANFARE)
+        overTimer = 1.0f
+    }
+
     private fun finalizeRun(p: Snake) = finalizeWith(p.score, p.lastRank, p.n, p.kills)
 
     private fun finalizeWith(score: Int, rank: Int, length: Int, kills: Int) {
@@ -795,7 +900,9 @@ class GameSession(
         val previousBest = settings.highScore
         val earned = settings.recordRun(score, rank, solo, kills, killBonusCoins)
         val completed = settings.applyChallenges(score, kills, rank, solo)
-        settings.recordQuests(RunStats(score, kills, foodEaten, powersUsed, aliveTime.toInt(), isOnline))
+        val runStats = RunStats(score, kills, foodEaten, powersUsed, aliveTime.toInt(), isOnline)
+        settings.recordQuests(runStats)
+        settings.recordAchievementRun(runStats, solo)
         result = RunResult(
             score = score,
             best = settings.highScore,
@@ -813,7 +920,7 @@ class GameSession(
     }
 
     /** Name of the running mode, shown in the HUD for non-classic matches. */
-    val modeName: String get() = modMode?.name ?: GameMode.name(world.mode)
+    val modeName: String get() = if (race != null) "Snake Race" else modMode?.name ?: GameMode.name(world.mode)
 
     /** Powers you can use in this match (online rooms know only the built-in ones). */
     val availablePowers: List<Power> get() = Powers.available(isOnline)

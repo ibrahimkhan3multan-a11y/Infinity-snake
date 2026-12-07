@@ -13,6 +13,7 @@ import com.ncorti.kotlin.template.app.game.Pellets
 import com.ncorti.kotlin.template.app.game.foodRadius
 import kotlin.math.cos
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 /**
  * Draws the arena with plain Canvas calls. Positions are converted to screen space by hand and
@@ -29,17 +30,92 @@ class GameRenderer {
     private var vigW = 0f
     private var vigH = 0f
 
-    private val arenaColor = Color(0xFF110B22)
+    private val baseArena = Color(0xFF110B22)
+    private val baseGrid = Color(0xFF241A3F)
+    private val baseBorder = Color(0xFFFF3DAA)
+    private val baseDot = Color(0xFF3A2B66)
+    private val gatePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        textAlign = Paint.Align.CENTER
+        isFakeBoldText = true
+    }
+    private var arenaColor = Color(0xFF110B22)
     private val outsideColor = Color(0xFF05030B)
-    private val gridColor = Color(0xFF241A3F)
-    private val borderColor = Color(0xFFFF3DAA)
-    private val dotColor = Color(0xFF3A2B66)
+    private var gridColor = Color(0xFF241A3F)
+    private var borderColor = Color(0xFFFF3DAA)
+    private var dotColor = Color(0xFF3A2B66)
 
     private val src3d = FloatArray(8)
     private val dst3d = FloatArray(8)
     private val proj = android.graphics.Matrix()
 
     /** Rare pellets: bigger, glowing and with their own shape so they stand out from afar. */
+    /** Snake Race: the gates (numbered, the next one pulsing), the start line, and an arrow to the next gate. */
+    private fun DrawScope.drawRaceCourse(
+        race: com.ncorti.kotlin.template.app.game.Race,
+        world: com.ncorti.kotlin.template.app.game.World,
+        ox: Float,
+        oy: Float,
+        zoom: Float,
+        w: Float,
+        h: Float,
+        time: Float,
+        quality: Int,
+    ) {
+        val th = race.themeInfo
+        val gateCol = Color(th.gate)
+        val next = race.reached[0]
+        val gr = com.ncorti.kotlin.template.app.game.Race.GATE_RADIUS * zoom
+        val dens = density
+        // Start line.
+        val sx = ox + race.startX * zoom
+        val sy = oy + race.startY * zoom
+        drawCircle(Color.White.copy(alpha = 0.22f), gr * 0.7f, Offset(sx, sy), style = Stroke(2f * dens))
+        for (g in 0 until race.gateCount) {
+            val x = ox + race.gateX(g) * zoom
+            val y = oy + race.gateY(g) * zoom
+            if (x < -gr * 2 || x > w + gr * 2 || y < -gr * 2 || y > h + gr * 2) continue
+            val last = g == race.gateCount - 1
+            val isNext = g == next
+            val passed = g < next
+            val a = if (passed) 0.22f else if (isNext) 1f else 0.6f
+            val col = if (last) Color.White else gateCol
+            val pulse = if (isNext) 1f + 0.08f * sin(time * 6f) else 1f
+            if (!passed && quality >= 1) drawCircle(col.copy(alpha = 0.10f * a), gr * 1.25f * pulse, Offset(x, y))
+            drawCircle(col.copy(alpha = a), gr * pulse, Offset(x, y), style = Stroke(width = maxOf(3f, (if (isNext) 9f else 6f) * zoom)))
+            if (last) {
+                drawCircle(Color.Black.copy(alpha = a * 0.6f), gr * 0.82f, Offset(x, y), style = Stroke(width = maxOf(2f, 5f * zoom)))
+            }
+            gatePaint.color = android.graphics.Color.argb((255 * a).toInt(), 255, 255, 255)
+            gatePaint.textSize = maxOf(14f * dens, gr * 0.8f)
+            drawContext.canvas.nativeCanvas.drawText(if (last) "FINISH" else (g + 1).toString(), x, y + gatePaint.textSize * 0.33f, gatePaint)
+        }
+        // Arrow toward the next gate, so you always know where to go.
+        val p = world.player
+        if (next < race.gateCount && p.alive) {
+            val tx = ox + race.gateX(next) * zoom
+            val ty = oy + race.gateY(next) * zoom
+            val px = ox + p.xs[0] * zoom
+            val py = oy + p.ys[0] * zoom
+            val dx = tx - px
+            val dy = ty - py
+            val dist = sqrt(dx * dx + dy * dy)
+            if (dist > minOf(w, h) * 0.32f) {
+                val ang = kotlin.math.atan2(dy, dx)
+                val r = minOf(w, h) * 0.26f
+                val cx = px + cos(ang) * r
+                val cy = py + sin(ang) * r
+                val sz = 15f * dens
+                val path = androidx.compose.ui.graphics.Path().apply {
+                    moveTo(cx + cos(ang) * sz, cy + sin(ang) * sz)
+                    lineTo(cx + cos(ang + 2.5f) * sz, cy + sin(ang + 2.5f) * sz)
+                    lineTo(cx + cos(ang - 2.5f) * sz, cy + sin(ang - 2.5f) * sz)
+                    close()
+                }
+                drawPath(path, gateCol.copy(alpha = 0.9f))
+            }
+        }
+    }
+
     private fun DrawScope.drawSpecialPellet(kind: Int, x: Float, y: Float, zoom: Float, time: Float, quality: Int, i: Int) {
         val k = Pellets.kind(kind)
         val col = Color(k.color)
@@ -209,11 +285,17 @@ class GameRenderer {
             val centre = Offset(ox, oy)
 
             // Arena floor: flat colour with a soft lighter glow in the middle.
+            // A race brings its own map colours; every other mode uses the usual neon night.
+            val rt = world.race?.themeInfo
+            arenaColor = rt?.let { Color(it.floor) } ?: baseArena
+            gridColor = rt?.let { Color(it.grid) } ?: baseGrid
+            dotColor = rt?.let { Color(it.dot) } ?: baseDot
+            borderColor = rt?.let { Color(it.border) } ?: baseBorder
             drawRect(arenaColor, Offset(-w, -h), androidx.compose.ui.geometry.Size(3f * w, 3f * h))
             if (quality >= 2) {
                 drawCircle(
                     Brush.radialGradient(
-                        colorStops = arrayOf(0f to Color(0xFF241647), 0.7f to Color(0x00110B22), 1f to Color(0x00110B22)),
+                        colorStops = arrayOf(0f to (rt?.let { Color(it.dot).copy(alpha = 0.55f) } ?: Color(0xFF241647)), 0.7f to arenaColor.copy(alpha = 0f), 1f to arenaColor.copy(alpha = 0f)),
                         center = centre,
                         radius = arenaR,
                     ),
@@ -310,6 +392,8 @@ class GameRenderer {
             }
             val pulse = 0.8f + 0.2f * sin(time * 3f)
             drawCircle(borderColor.copy(alpha = pulse), arenaR, centre, style = Stroke(width = maxOf(2f, 7f * zoom)))
+
+            world.race?.let { drawRaceCourse(it, world, ox, oy, zoom, w, h, time, quality) }
 
             // Food.
             val m = 40f

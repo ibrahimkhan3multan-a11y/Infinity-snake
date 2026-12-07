@@ -30,7 +30,10 @@ import com.ncorti.kotlin.template.app.ui.QuestsScreen
 import com.ncorti.kotlin.template.app.ui.RebirthScreen
 import com.ncorti.kotlin.template.app.ui.BackupScreen
 import com.ncorti.kotlin.template.app.ui.IntroScreen
+import com.ncorti.kotlin.template.app.ui.AchievementToast
+import com.ncorti.kotlin.template.app.ui.AchievementsScreen
 import com.ncorti.kotlin.template.app.ui.ModMenu
+import com.ncorti.kotlin.template.app.ui.WheelScreen
 import com.ncorti.kotlin.template.app.ui.ModsScreen
 import com.ncorti.kotlin.template.app.ui.SettingsScreen
 import com.ncorti.kotlin.template.app.ui.ShopScreen
@@ -114,9 +117,12 @@ private fun Root(app: AppState) {
                 Screen.LAB -> SkinLabScreen(app)
                 Screen.FX -> KillFxScreen(app)
                 Screen.MODS -> ModsScreen(app)
+                Screen.WHEEL -> WheelScreen(app)
+                Screen.ACHIEVEMENTS -> AchievementsScreen(app)
             }
         }
         ModMenu(app)
+        AchievementToast(app)
         }
     }
 }

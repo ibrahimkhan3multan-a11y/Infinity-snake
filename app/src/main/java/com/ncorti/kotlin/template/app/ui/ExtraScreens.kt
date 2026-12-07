@@ -485,6 +485,15 @@ fun ModesScreen(app: AppState) {
             "Pick how the next match plays. Hosting on Wi-Fi? Everyone who joins plays the mode you pick.",
             color = Neon.Dim, fontSize = 13.sp,
         )
+        XPanel(Modifier.border(2.dp, Neon.Pink, RoundedCornerShape(14.dp))) {
+            Text("SNAKE RACE", color = Neon.Pink, fontWeight = FontWeight.Black, fontSize = 16.sp)
+            Text(
+                "Race 7 bots through numbered gates. The map changes every race. Grab haste orbs and energy cells for speed, " +
+                    "nobody gets eliminated. Win to earn a free spin of the wheel. Offline only.",
+                color = Neon.Dim, fontSize = 12.sp,
+            )
+            NeonButton("START RACE", { app.startRace() }, Modifier.fillMaxWidth().height(46.dp), accent = Neon.Pink)
+        }
         Text("MAP SIZE", color = Neon.Dim, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         SizeChips(app)
         for (m in 0 until GameMode.COUNT) {
