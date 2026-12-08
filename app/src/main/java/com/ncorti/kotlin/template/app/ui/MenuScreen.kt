@@ -83,6 +83,7 @@ fun MenuScreen(app: AppState) {
                     RoundIconButton("Settings", { app.open(Screen.SETTINGS) }) { GearIcon() }
                     RoundIconButton("Achievements", { app.open(Screen.ACHIEVEMENTS) }) { Text("🏆", fontSize = 20.sp) }
                     RoundIconButton("Spin the Wheel", { app.open(Screen.WHEEL) }) { Text("🎡", fontSize = 20.sp) }
+                    RoundIconButton("Mini Games", { app.open(Screen.MINIGAMES) }) { Text("🎮", fontSize = 20.sp) }
                     NamePill(app) { editingName = true }
                     if (wide) {
                         Text(

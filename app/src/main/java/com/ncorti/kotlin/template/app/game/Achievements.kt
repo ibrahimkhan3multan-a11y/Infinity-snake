@@ -38,6 +38,14 @@ class AchStats(
     val bestRaceTenths: Int = 0,
     val bestRaceStreak: Int = 0,
     val raceThemesWon: Int = 0,
+    val miniPlays: Int = 0,
+    /** How many of the mini games have been played at least once. */
+    val miniTried: Int = 0,
+    val miniWins: Int = 0,
+    val classicBest: Int = 0,
+    val mazeClears: Int = 0,
+    val tronWins: Int = 0,
+    val duelWins: Int = 0,
     /** Achievements unlocked so far (for the completionist one). */
     val unlocked: Int = 0,
 )
@@ -87,6 +95,9 @@ class Achievement(
 }
 
 object Achievements {
+    /** Number of mini games (kept here so the rule stays pure). */
+    const val MINI_GAMES = 6
+
     private fun a(id: String, title: String, desc: String, pct: Float, check: (AchStats) -> Boolean) =
         Achievement(id, title, desc, pct, check)
 
@@ -194,6 +205,15 @@ object Achievements {
         a("modder", "Modder", "Install a mod.", 5f) { it.modsInstalled >= 1 },
         a("artist", "Skin Artist", "Make your own skin in the Skin Lab.", 12f) { it.customSkins >= 1 },
         a("tinkerer", "Tinkerer", "Change the power button style.", 15f) { it.customPowerStyle },
+        // ---- mini games
+        a("mini_1", "Retro Revival", "Play a mini game.", 42f) { it.miniPlays >= 1 },
+        a("mini_all", "Arcade Tour", "Play every mini game at least once.", 9f) { it.miniTried >= MINI_GAMES },
+        a("mini_classic_300", "Nokia Legend", "Score 300 in Classic.", 12f) { it.classicBest >= 300 },
+        a("mini_classic_1000", "Pixel Perfect", "Score 1,000 in Classic.", 0.6f) { it.classicBest >= 1000 },
+        a("mini_maze", "Maze Master", "Clear all ten mazes in Maze Run.", 1.0f) { it.mazeClears >= 1 },
+        a("mini_tron", "Last Light", "Win a round of Light Trails.", 20f) { it.tronWins >= 1 },
+        a("mini_duel", "Duelist", "Win a Duel against the bot.", 30f) { it.duelWins >= 1 },
+        a("mini_wins_25", "Arcade Champ", "Win 25 mini games.", 2.0f) { it.miniWins >= 25 },
         a("completionist", "Infinity", "Earn every other achievement.", 0.1f) { it.unlocked >= TOTAL - 1 },
     )
 

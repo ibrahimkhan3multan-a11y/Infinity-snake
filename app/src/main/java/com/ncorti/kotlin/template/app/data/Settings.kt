@@ -11,6 +11,7 @@ import com.ncorti.kotlin.template.app.game.Achievement
 import com.ncorti.kotlin.template.app.game.Achievements
 import com.ncorti.kotlin.template.app.game.Cfg
 import com.ncorti.kotlin.template.app.game.Race
+import com.ncorti.kotlin.template.app.minigame.MiniMode
 import com.ncorti.kotlin.template.app.game.SpinResult
 import com.ncorti.kotlin.template.app.game.Wheel
 import com.ncorti.kotlin.template.app.game.Challenge
@@ -396,6 +397,13 @@ class Settings(context: Context) {
         bestRaceTenths = stat("race_best"),
         bestRaceStreak = stat("race_streak_best"),
         raceThemesWon = Integer.bitCount(stat("race_themes")),
+        miniPlays = stat("mini_plays"),
+        miniTried = Integer.bitCount(stat("mini_mask")),
+        miniWins = stat("mini_wins"),
+        classicBest = miniBest("classic"),
+        mazeClears = stat("mg_wins_maze"),
+        tronWins = stat("mg_wins_tron"),
+        duelWins = stat("mg_wins_duel"),
         unlocked = achUnlocked.size,
     )
 
@@ -543,6 +551,31 @@ class Settings(context: Context) {
         if (prize) addStat("prizes", 1)
         checkAchievements()
         return SpinResult(idx, text)
+    }
+
+    // ---------------------------------------------------------------- mini games
+
+    /** Goes up each time a mini game result is saved, so the list screen refreshes its bests. */
+    var miniVersion by mutableIntStateOf(0)
+        private set
+
+    fun miniBest(id: String): Int = sp.getInt("mg_best_$id", 0)
+    fun miniPlays(id: String): Int = stat("mg_plays_$id")
+
+    /** Saves a finished mini game. Returns true if [score] is a new best for that game. */
+    fun recordMini(mode: MiniMode, score: Int, won: Boolean): Boolean {
+        val newBest = score > miniBest(mode.id)
+        if (newBest) sp.edit().putInt("mg_best_${mode.id}", score).apply()
+        addStat("mini_plays", 1)
+        addStat("mg_plays_${mode.id}", 1)
+        setStat("mini_mask", stat("mini_mask") or (1 shl mode.ordinal))
+        if (won) {
+            addStat("mini_wins", 1)
+            addStat("mg_wins_${mode.id}", 1)
+        }
+        miniVersion += 1
+        checkAchievements()
+        return newBest
     }
 
     // ---------------------------------------------------------------- snake race

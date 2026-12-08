@@ -32,6 +32,8 @@ import com.ncorti.kotlin.template.app.ui.BackupScreen
 import com.ncorti.kotlin.template.app.ui.IntroScreen
 import com.ncorti.kotlin.template.app.ui.AchievementToast
 import com.ncorti.kotlin.template.app.ui.AchievementsScreen
+import com.ncorti.kotlin.template.app.ui.MiniGamesScreen
+import com.ncorti.kotlin.template.app.ui.MiniPlayScreen
 import com.ncorti.kotlin.template.app.ui.ModMenu
 import com.ncorti.kotlin.template.app.ui.WheelScreen
 import com.ncorti.kotlin.template.app.ui.ModsScreen
@@ -118,6 +120,8 @@ private fun Root(app: AppState) {
                 Screen.FX -> KillFxScreen(app)
                 Screen.MODS -> ModsScreen(app)
                 Screen.WHEEL -> WheelScreen(app)
+                Screen.MINIGAMES -> MiniGamesScreen(app)
+                Screen.MINIPLAY -> MiniPlayScreen(app)
                 Screen.ACHIEVEMENTS -> AchievementsScreen(app)
             }
         }

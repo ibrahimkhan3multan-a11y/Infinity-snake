@@ -23,7 +23,7 @@ object IntroState {
     @Volatile var played = false
 }
 
-enum class Screen { INTRO, MENU, PLAYING, SKINS, SHOP, SETTINGS, HOWTO, ONLINE, QUESTS, CODES, TESTER, REBIRTH, BACKUP, MODES, LAB, FX, MODS, WHEEL, ACHIEVEMENTS }
+enum class Screen { INTRO, MENU, PLAYING, SKINS, SHOP, SETTINGS, HOWTO, ONLINE, QUESTS, CODES, TESTER, REBIRTH, BACKUP, MODES, LAB, FX, MODS, WHEEL, ACHIEVEMENTS, MINIGAMES, MINIPLAY }
 
 /**
  * Process-wide UI state. The activity handles configuration changes itself (see the manifest), so
@@ -228,6 +228,16 @@ class AppState(
         audio.play(Sfx.START)
         session = GameSession(this, solo)
         screen = Screen.PLAYING
+    }
+
+    /** The mini game being played (set by [playMini]). */
+    var miniEngine by mutableStateOf<com.ncorti.kotlin.template.app.minigame.GridEngine?>(null)
+        private set
+
+    /** Starts a fresh round of a mini game. */
+    fun playMini(mode: com.ncorti.kotlin.template.app.minigame.MiniMode) {
+        miniEngine = com.ncorti.kotlin.template.app.minigame.GridEngine(mode)
+        screen = Screen.MINIPLAY
     }
 
     /** Starts a Snake Race: offline only, a fresh map and course every time. */
