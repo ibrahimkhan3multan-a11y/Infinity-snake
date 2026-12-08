@@ -11,6 +11,7 @@ import com.ncorti.kotlin.template.app.game.Achievement
 import com.ncorti.kotlin.template.app.game.Achievements
 import com.ncorti.kotlin.template.app.game.Cfg
 import com.ncorti.kotlin.template.app.game.Race
+import com.ncorti.kotlin.template.app.minigame.Daily
 import com.ncorti.kotlin.template.app.minigame.MiniMode
 import com.ncorti.kotlin.template.app.game.SpinResult
 import com.ncorti.kotlin.template.app.game.Wheel
@@ -404,6 +405,11 @@ class Settings(context: Context) {
         mazeClears = stat("mg_wins_maze"),
         tronWins = stat("mg_wins_tron"),
         duelWins = stat("mg_wins_duel"),
+        dailyPlays = stat("mg_daily_plays"),
+        bestDailyStreak = stat("mg_daily_streak_best"),
+        timedBest = miniBest("timed"),
+        portalBest = miniBest("portal"),
+        mirrorBest = miniBest("mirror"),
         unlocked = achUnlocked.size,
     )
 
@@ -573,6 +579,28 @@ class Settings(context: Context) {
             addStat("mini_wins", 1)
             addStat("mg_wins_${mode.id}", 1)
         }
+        miniVersion += 1
+        checkAchievements()
+        return newBest
+    }
+
+    // ---------------------------------------------------------------- daily snake
+
+    /** Best score in today's Daily Snake (0 if not played today). */
+    fun dailyMiniBest(day: Int): Int = if (sp.getInt("mg_daily_day", -1) == day) sp.getInt("mg_daily_best", 0) else 0
+
+    /** Days in a row you have played the Daily Snake, as of [day] (0 if the streak is broken). */
+    fun dailyMiniStreak(day: Int): Int = Daily.liveStreak(sp.getInt("mg_daily_last", -100), sp.getInt("mg_daily_streak", 0), day)
+
+    /** Saves a finished Daily Snake. Returns true if it is today's best. Call [recordMini] as well for the normal best. */
+    fun recordDailyMini(day: Int, score: Int): Boolean {
+        val newBest = score > dailyMiniBest(day)
+        val streak = Daily.streakAfterPlaying(sp.getInt("mg_daily_last", -100), sp.getInt("mg_daily_streak", 0), day)
+        val e = sp.edit().putInt("mg_daily_last", day).putInt("mg_daily_streak", streak)
+        if (newBest) e.putInt("mg_daily_day", day).putInt("mg_daily_best", score)
+        e.apply()
+        addStat("mg_daily_plays", 1)
+        if (streak > stat("mg_daily_streak_best")) setStat("mg_daily_streak_best", streak)
         miniVersion += 1
         checkAchievements()
         return newBest

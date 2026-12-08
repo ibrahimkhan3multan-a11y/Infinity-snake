@@ -2,7 +2,7 @@ package com.ncorti.kotlin.template.app.minigame
 
 import kotlin.random.Random
 
-/** The six classic 2D snake games. */
+/** The classic 2D snake games. New games are added at the end so saved progress keeps its meaning. */
 enum class MiniMode(val id: String, val title: String, val blurb: String) {
     CLASSIC("classic", "Classic", "The original. Walls are deadly. Eat to grow, don't bite yourself."),
     WRAP("wrap", "Wrap Around", "No walls: leave one side and come back on the other. Don't bite yourself."),
@@ -10,6 +10,9 @@ enum class MiniMode(val id: String, val title: String, val blurb: String) {
     FEAST("feast", "Feast", "Bonus food that vanishes fast, and poison apples that shrink you."),
     TRON("tron", "Light Trails", "Everyone leaves a wall behind them. Be the last one alive against 3 bots."),
     DUEL("duel", "Duel", "You against a bot snake with 3 foods on the board. First to 15 wins, a crash loses."),
+    TIMED("timed", "Time Attack", "30 seconds on the clock and every food adds 1 more. Eat 20 before time runs out to win."),
+    PORTAL("portal", "Portals", "Two pairs of portals. Go in one and come out of its twin. Walls are deadly."),
+    MIRROR("mirror", "Mirror Mind", "Your controls are reversed: swipe up and you go down. Walls are deadly."),
 }
 
 /** One snake on the grid. [body] holds cell numbers, head first. */
@@ -40,10 +43,16 @@ class GridEngine(val mode: MiniMode, seed: Long = System.nanoTime()) {
         const val DUEL_GOAL = 15
         const val BONUS_TICKS = 45
         const val POISON_MAX = 3
+        const val TIME_START = 30f
+        const val TIME_PER_FOOD = 1f
+        const val TIME_GOAL = 20
 
         fun cell(x: Int, y: Int) = y * COLS + x
         fun cx(c: Int) = c % COLS
         fun cy(c: Int) = c / COLS
+
+        /** Portal cells: the first two are twins, and so are the last two. */
+        val PORTALS = intArrayOf(cell(4, 3), cell(23, 12), cell(23, 3), cell(4, 12))
 
         /** Where the player starts in every mode except Tron and Duel. */
         val START = cell(6, 8)
@@ -137,6 +146,12 @@ class GridEngine(val mode: MiniMode, seed: Long = System.nanoTime()) {
     /** Where the player crashed, for the screen. -1 if not crashed. */
     var crashCell = -1
         private set
+    /** Seconds left in Time Attack. */
+    var timeLeft = TIME_START
+        private set
+
+    /** The portal cells in this game (empty unless the mode is Portals). */
+    val portals: IntArray = if (mode == MiniMode.PORTAL) PORTALS else IntArray(0)
 
     private val queue = ArrayDeque<Int>()
     private val occ = BooleanArray(N)
@@ -155,6 +170,9 @@ class GridEngine(val mode: MiniMode, seed: Long = System.nanoTime()) {
             MiniMode.FEAST -> (0.14f - 0.0025f * player.foods).coerceAtLeast(0.07f)
             MiniMode.TRON -> 0.085f
             MiniMode.DUEL -> 0.12f
+            MiniMode.TIMED -> (0.1f - 0.001f * player.foods).coerceAtLeast(0.075f)
+            MiniMode.PORTAL -> (0.15f - 0.002f * player.foods).coerceAtLeast(0.08f)
+            MiniMode.MIRROR -> (0.17f - 0.003f * player.foods).coerceAtLeast(0.09f)
         }
 
     fun reset() {
@@ -173,6 +191,7 @@ class GridEngine(val mode: MiniMode, seed: Long = System.nanoTime()) {
         event = ""
         eventTick = -100
         crashCell = -1
+        timeLeft = TIME_START
         foodsThisLevel = 0
         walls = if (mode == MiniMode.MAZE) mazeWalls(1) else BooleanArray(N)
         when (mode) {
@@ -216,12 +235,20 @@ class GridEngine(val mode: MiniMode, seed: Long = System.nanoTime()) {
         } else if (nx !in 0 until COLS || ny !in 0 until ROWS) {
             return -1
         }
-        return cell(nx, ny)
+        return portalExit(cell(nx, ny))
+    }
+
+    /** Stepping onto a portal puts you out of its twin; any other cell is itself. */
+    fun portalExit(c: Int): Int {
+        if (portals.isEmpty()) return c
+        for (i in portals.indices) if (portals[i] == c) return portals[i xor 1]
+        return c
     }
 
     /** Player input. A turn straight back, or the same way, is ignored. Up to two turns are kept for fast swipes. */
-    fun turn(d: Int) {
-        if (over || d !in 0..3) return
+    fun turn(want: Int) {
+        if (over || want !in 0..3) return
+        val d = if (mode == MiniMode.MIRROR) (want + 2) % 4 else want
         val last = queue.lastOrNull() ?: player.dir
         if (d == last || d == (last + 2) % 4) return
         if (queue.size < 2) queue.addLast(d)
@@ -251,6 +278,7 @@ class GridEngine(val mode: MiniMode, seed: Long = System.nanoTime()) {
     fun step() {
         if (over) return
         ticks++
+        if (mode == MiniMode.TIMED) timeLeft -= interval
         buildOccupancy()
         for (s in snakes) {
             if (!s.alive) continue
@@ -353,6 +381,16 @@ class GridEngine(val mode: MiniMode, seed: Long = System.nanoTime()) {
                     reason = if (won) "You got to $DUEL_GOAL first!" else "The bot got to $DUEL_GOAL first."
                 }
             }
+            MiniMode.TIMED -> {
+                if (!player.alive) {
+                    over = true
+                } else if (timeLeft <= 0f) {
+                    timeLeft = 0f
+                    over = true
+                    won = player.foods >= TIME_GOAL
+                    reason = if (won) "Time's up, and you ate ${player.foods}!" else "Time's up: ${player.foods} of $TIME_GOAL"
+                }
+            }
             else -> {
                 if (!player.alive) over = true
             }
@@ -375,6 +413,7 @@ class GridEngine(val mode: MiniMode, seed: Long = System.nanoTime()) {
             if (isPlayer) {
                 score += 10
                 foodsThisLevel++
+                if (mode == MiniMode.TIMED) timeLeft += TIME_PER_FOOD
                 if (mode == MiniMode.FEAST) {
                     if (s.foods % 4 == 0 && bonus < 0) {
                         bonus = randomFree()
@@ -448,6 +487,7 @@ class GridEngine(val mode: MiniMode, seed: Long = System.nanoTime()) {
         for (s in snakes) for (c in s.body) taken[c] = true
         for (c in foods) taken[c] = true
         for (c in poisons) taken[c] = true
+        for (c in portals) taken[c] = true
         if (bonus >= 0) taken[bonus] = true
         var count = 0
         for (c in 0 until N) if (!walls[c] && !taken[c]) count++

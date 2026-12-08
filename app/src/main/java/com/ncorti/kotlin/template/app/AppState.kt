@@ -234,9 +234,30 @@ class AppState(
     var miniEngine by mutableStateOf<com.ncorti.kotlin.template.app.minigame.GridEngine?>(null)
         private set
 
+    /** True while the mini game on screen is today's Daily Snake. */
+    var miniDaily by mutableStateOf(false)
+        private set
+
+    /** The day number the current Daily Snake was started for. */
+    var miniDailyDay = 0
+        private set
+
     /** Starts a fresh round of a mini game. */
     fun playMini(mode: com.ncorti.kotlin.template.app.minigame.MiniMode) {
+        miniDaily = false
         miniEngine = com.ncorti.kotlin.template.app.minigame.GridEngine(mode)
+        screen = Screen.MINIPLAY
+    }
+
+    /** Starts today's Daily Snake: the same game and the same food spots for the whole day. */
+    fun playDailyMini() {
+        val day = com.ncorti.kotlin.template.app.minigame.Daily.dayNumber()
+        miniDaily = true
+        miniDailyDay = day
+        miniEngine = com.ncorti.kotlin.template.app.minigame.GridEngine(
+            com.ncorti.kotlin.template.app.minigame.Daily.modeFor(day),
+            com.ncorti.kotlin.template.app.minigame.Daily.seedFor(day),
+        )
         screen = Screen.MINIPLAY
     }
 

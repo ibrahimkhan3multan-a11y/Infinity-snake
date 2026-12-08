@@ -11,9 +11,14 @@ class MiniGamesTest {
     private fun clearFood(e: GridEngine) = e.foods.clear()
 
     @Test
-    fun thereAreSixGames() {
-        assertEquals(6, MiniMode.values().size)
-        assertEquals(6, MiniMode.values().map { it.id }.toSet().size)
+    fun thereAreNineGames() {
+        assertEquals(9, MiniMode.values().size)
+        assertEquals(9, MiniMode.values().map { it.id }.toSet().size)
+        // Saved progress uses the position of each game, so the first six must never move.
+        assertEquals(
+            listOf("classic", "wrap", "maze", "feast", "tron", "duel"),
+            MiniMode.values().take(6).map { it.id },
+        )
     }
 
     @Test

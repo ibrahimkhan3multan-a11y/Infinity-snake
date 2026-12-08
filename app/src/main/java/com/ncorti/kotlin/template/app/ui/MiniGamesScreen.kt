@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.sp
 import com.ncorti.kotlin.template.app.AppState
 import com.ncorti.kotlin.template.app.Screen
 import com.ncorti.kotlin.template.app.audio.Sfx
+import com.ncorti.kotlin.template.app.minigame.Daily
 import com.ncorti.kotlin.template.app.minigame.GridEngine
 import com.ncorti.kotlin.template.app.minigame.MiniMode
 import kotlin.math.abs
@@ -62,6 +63,9 @@ private fun emoji(m: MiniMode) = when (m) {
     MiniMode.FEAST -> "🍎"
     MiniMode.TRON -> "⚡"
     MiniMode.DUEL -> "⚔️"
+    MiniMode.TIMED -> "⏱️"
+    MiniMode.PORTAL -> "🌀"
+    MiniMode.MIRROR -> "🪞"
 }
 
 /** The list of mini games, each with its best score. */
@@ -69,12 +73,44 @@ private fun emoji(m: MiniMode) = when (m) {
 fun MiniGamesScreen(app: AppState) {
     val s = app.settings
     val bests = remember(s.miniVersion) { MiniMode.values().associateWith { s.miniBest(it.id) } }
+    val day = remember { Daily.dayNumber() }
+    val dailyMode = Daily.modeFor(day)
+    val dailyBest = remember(s.miniVersion) { s.dailyMiniBest(day) }
+    val streak = remember(s.miniVersion) { s.dailyMiniStreak(day) }
     ScreenFrame("Mini Games", onBack = { app.back() }) {
         Text(
-            "Six classic 2D snake games in the old-school style. Swipe anywhere or use the arrow keys. Best scores are saved on this phone.",
+            "Nine classic 2D snake games in the old-school style. Swipe anywhere or use the arrow keys. Best scores are saved on this phone.",
             color = Neon.Dim,
             fontSize = 12.sp,
         )
+        // Today's Daily Snake.
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(14.dp))
+                .background(Neon.Surface)
+                .border(2.dp, Neon.Amber, RoundedCornerShape(14.dp))
+                .clickable { app.audio.play(Sfx.CLICK); app.playDailyMini() }
+                .semantics { contentDescription = "Play Daily Snake" }
+                .padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("📅", fontSize = 30.sp)
+            Column(Modifier.weight(1f)) {
+                Text("Daily Snake", color = Neon.Amber, fontWeight = FontWeight.Black, fontSize = 17.sp)
+                Text(
+                    "Today: ${dailyMode.title}. Same food spots all day, so chase your best. Play every day to build a streak.",
+                    color = Neon.Dim,
+                    fontSize = 12.sp,
+                )
+                Text(if (streak > 0) "🔥 Streak: $streak day${if (streak == 1) "" else "s"}" else "No streak yet", color = Neon.Text, fontSize = 11.sp)
+            }
+            Column(horizontalAlignment = Alignment.End) {
+                Text("TODAY", color = Neon.Dim, fontSize = 9.sp, letterSpacing = 1.sp)
+                Text(dailyBest.toString(), color = Neon.Amber, fontWeight = FontWeight.Black, fontSize = 20.sp)
+            }
+        }
         for (m in MiniMode.values()) {
             Row(
                 Modifier
@@ -127,6 +163,9 @@ fun MiniPlayScreen(app: AppState) {
     var recorded by remember(engine) { mutableStateOf(false) }
     var newBest by remember(engine) { mutableStateOf(false) }
     var bestShown by remember(engine) { mutableIntStateOf(s.miniBest(mode.id)) }
+    val daily = app.miniDaily
+    var dailyNew by remember(engine) { mutableStateOf(false) }
+    var dailyBestShown by remember(engine) { mutableIntStateOf(0) }
 
     // The game clock: one engine step every engine.interval seconds while running.
     LaunchedEffect(engine, running) {
@@ -159,6 +198,11 @@ fun MiniPlayScreen(app: AppState) {
             running = false
             val before = s.miniBest(mode.id)
             newBest = s.recordMini(mode, engine.score, engine.won)
+            if (app.miniDaily) {
+                val todayBefore = s.dailyMiniBest(app.miniDailyDay)
+                dailyNew = s.recordDailyMini(app.miniDailyDay, engine.score)
+                dailyBestShown = maxOf(todayBefore, engine.score)
+            }
             bestShown = maxOf(before, engine.score)
             app.audio.play(if (engine.won) Sfx.FANFARE else Sfx.BOOM)
             app.vibrate(if (engine.won) 40 else 90)
@@ -214,6 +258,7 @@ fun MiniPlayScreen(app: AppState) {
                 if (!started) {
                     Panel(Modifier.align(Alignment.Center), lcd) {
                         Text(mode.title.uppercase(), color = if (lcd) LcdInk else Neon.Cyan, fontWeight = FontWeight.Black, fontSize = 24.sp)
+                        if (daily) Text("DAILY SNAKE", color = if (lcd) LcdInk else Neon.Amber, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 2.sp)
                         Text(mode.blurb, color = if (lcd) LcdInk else Neon.Text, fontSize = 12.sp, textAlign = TextAlign.Center)
                         NeonButton("START", { started = true; running = true }, Modifier.fillMaxWidth().height(46.dp))
                     }
@@ -233,7 +278,16 @@ fun MiniPlayScreen(app: AppState) {
                             fontWeight = FontWeight.Bold,
                             fontSize = 13.sp,
                         )
-                        NeonButton("PLAY AGAIN", { app.playMini(mode) }, Modifier.fillMaxWidth().height(44.dp))
+                        if (daily) {
+                            Text(
+                                (if (dailyNew) "TODAY'S BEST!" else "TODAY'S BEST $dailyBestShown") +
+                                    "  ·  🔥 ${s.dailyMiniStreak(app.miniDailyDay)}",
+                                color = if (lcd) LcdInk else Neon.Amber,
+                                fontWeight = FontWeight.Bold,
+                                fontSize = 12.sp,
+                            )
+                        }
+                        NeonButton("PLAY AGAIN", { if (daily) app.playDailyMini() else app.playMini(mode) }, Modifier.fillMaxWidth().height(44.dp))
                         NeonButton("MINI GAMES", { app.open(Screen.MINIGAMES) }, Modifier.fillMaxWidth().height(40.dp), primary = false)
                     }
                 } else if (!running) {
@@ -251,7 +305,7 @@ fun MiniPlayScreen(app: AppState) {
             ) {
                 Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     val ink = if (lcd) Color(0xFFB7CF8E) else Neon.Text
-                    Text(mode.title.uppercase(), color = ink, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp)
+                    Text(mode.title.uppercase() + if (daily) " · DAILY" else "", color = ink, fontWeight = FontWeight.Black, fontSize = 12.sp, letterSpacing = 1.sp)
                     Text("SCORE", color = Neon.Dim, fontSize = 9.sp, letterSpacing = 1.sp)
                     Text(run { tick; engine.score }.toString(), color = if (lcd) Color(0xFFB7CF8E) else Neon.Amber, fontWeight = FontWeight.Black, fontSize = 26.sp)
                     Text("BEST ${maxOf(bestShown, engine.score)}", color = Neon.Dim, fontSize = 11.sp)
@@ -279,6 +333,8 @@ private fun modeLine(e: GridEngine): String = when (e.mode) {
     MiniMode.DUEL -> "YOU ${e.snakes[0].foods}  BOT ${e.snakes[1].foods}  (to ${GridEngine.DUEL_GOAL})"
     MiniMode.TRON -> "BOTS LEFT ${e.snakes.count { it.ai && it.alive }}"
     MiniMode.FEAST -> if (e.bonus >= 0) "BONUS ${e.bonusLeft}" else ""
+    MiniMode.TIMED -> "TIME ${kotlin.math.ceil(e.timeLeft).toInt()}s  ·  ${e.player.foods}/${GridEngine.TIME_GOAL}"
+    MiniMode.MIRROR -> "CONTROLS REVERSED  ·  LENGTH ${e.player.body.size}"
     else -> "LENGTH ${e.player.body.size}"
 }
 
@@ -360,6 +416,15 @@ private fun DrawScope.drawBoard(e: GridEngine, lcd: Boolean) {
         val t = topLeft(c)
         drawRect(if (lcd) ink else Neon.Violet.copy(alpha = 0.8f), t + Offset(pad, pad), blk)
         drawRect(board, t + Offset(cs * 0.3f, cs * 0.3f), Size(cs * 0.4f, cs * 0.4f))
+    }
+    // Portals: twin rings in matching colours.
+    for ((i, c) in e.portals.withIndex()) {
+        val t = topLeft(c)
+        val col = if (lcd) ink else if (i < 2) Neon.Cyan else Neon.Pink
+        val mid = t + Offset(cs / 2, cs / 2)
+        drawCircle(col, cs * 0.44f, mid, style = Stroke(cs * 0.12f))
+        drawCircle(col, cs * 0.22f, mid, style = Stroke(cs * 0.1f))
+        if (lcd && i < 2) drawCircle(ink, cs * 0.07f, mid)
     }
     // Food.
     for (c in e.foods) {

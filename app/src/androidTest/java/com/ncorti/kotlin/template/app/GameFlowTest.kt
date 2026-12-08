@@ -1393,7 +1393,7 @@ class GameFlowTest {
         device.findObject(By.desc("Mini Games")).click()
         waitFor("Mini Games")
         shot("70_mini_hub")
-        for (t in listOf("Classic", "Wrap Around", "Maze Run", "Feast", "Light Trails", "Duel")) {
+        for (t in listOf("Classic", "Wrap Around", "Maze Run", "Feast", "Light Trails", "Duel", "Time Attack", "Portals", "Mirror Mind")) {
             assertTrue("$t is listed", scrollToDesc("Play $t"))
         }
         // Classic: run into the wall, see the game over panel, and check the result was saved.
@@ -1481,6 +1481,61 @@ class GameFlowTest {
             assertTrue("mini_duel" in st.achUnlocked)
             assertTrue("mini_tron" in st.achUnlocked)
             assertTrue("mini_maze" in st.achUnlocked)
+        }
+    }
+
+    @Test
+    fun dailySnakeStartsTodaysGameAndKeepsAStreak() {
+        assertTrue(device.wait(Until.hasObject(By.desc("Mini Games")), 10_000))
+        device.findObject(By.desc("Mini Games")).click()
+        waitFor("Mini Games")
+        assertTrue("daily card", scrollToDesc("Play Daily Snake"))
+        device.findObject(By.desc("Play Daily Snake")).click()
+        waitFor("START")
+        shot("76_mini_daily_start")
+        val day = com.ncorti.kotlin.template.app.minigame.Daily.dayNumber()
+        assertTrue(onApp { app, _ -> app.miniDaily })
+        assertEquals(
+            com.ncorti.kotlin.template.app.minigame.Daily.modeFor(day),
+            onApp { app, _ -> app.miniEngine!!.mode },
+        )
+        assertTrue(device.hasObject(By.text("DAILY SNAKE")))
+        click("START")
+        val e = onApp { app, _ -> app.miniEngine!! }
+        waitUntil(30_000, "the daily to run") { e.ticks > 3 || e.over }
+        // Streak and best are saved per day.
+        onApp { app, _ ->
+            val st = app.settings
+            assertEquals(0, st.dailyMiniStreak(5000))
+            assertTrue(st.recordDailyMini(5000, 80))
+            assertEquals(1, st.dailyMiniStreak(5000))
+            assertFalse("a lower score is not today's best", st.recordDailyMini(5000, 30))
+            assertEquals(80, st.dailyMiniBest(5000))
+            assertEquals("same day twice keeps the streak at 1", 1, st.dailyMiniStreak(5000))
+            assertTrue(st.recordDailyMini(5001, 10))
+            assertEquals(2, st.dailyMiniStreak(5001))
+            assertTrue("mini_daily" in st.achUnlocked)
+            assertFalse("mini_streak_3" in st.achUnlocked)
+            st.recordDailyMini(5002, 10)
+            assertEquals(3, st.dailyMiniStreak(5002))
+            assertTrue("mini_streak_3" in st.achUnlocked)
+            assertEquals("a missed day breaks it", 0, st.dailyMiniStreak(5005))
+            st.recordDailyMini(5006, 10)
+            assertEquals(1, st.dailyMiniStreak(5006))
+        }
+    }
+
+    @Test
+    fun newMiniGamesEarnTheirAchievements() {
+        onApp { app, _ ->
+            val st = app.settings
+            assertFalse("mini_timed" in st.achUnlocked)
+            st.recordMini(MiniMode.TIMED, 310, true)
+            st.recordMini(MiniMode.PORTAL, 260, false)
+            st.recordMini(MiniMode.MIRROR, 210, false)
+            assertTrue("mini_timed" in st.achUnlocked)
+            assertTrue("mini_portal" in st.achUnlocked)
+            assertTrue("mini_mirror" in st.achUnlocked)
         }
     }
 }

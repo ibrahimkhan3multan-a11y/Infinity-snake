@@ -46,6 +46,11 @@ class AchStats(
     val mazeClears: Int = 0,
     val tronWins: Int = 0,
     val duelWins: Int = 0,
+    val dailyPlays: Int = 0,
+    val bestDailyStreak: Int = 0,
+    val timedBest: Int = 0,
+    val portalBest: Int = 0,
+    val mirrorBest: Int = 0,
     /** Achievements unlocked so far (for the completionist one). */
     val unlocked: Int = 0,
 )
@@ -96,7 +101,7 @@ class Achievement(
 
 object Achievements {
     /** Number of mini games (kept here so the rule stays pure). */
-    const val MINI_GAMES = 6
+    const val MINI_GAMES = 9
 
     private fun a(id: String, title: String, desc: String, pct: Float, check: (AchStats) -> Boolean) =
         Achievement(id, title, desc, pct, check)
@@ -214,6 +219,12 @@ object Achievements {
         a("mini_tron", "Last Light", "Win a round of Light Trails.", 20f) { it.tronWins >= 1 },
         a("mini_duel", "Duelist", "Win a Duel against the bot.", 30f) { it.duelWins >= 1 },
         a("mini_wins_25", "Arcade Champ", "Win 25 mini games.", 2.0f) { it.miniWins >= 25 },
+        a("mini_daily", "Daily Driver", "Play the Daily Snake.", 30f) { it.dailyPlays >= 1 },
+        a("mini_streak_3", "Hat Trick", "Play the Daily Snake 3 days in a row.", 8f) { it.bestDailyStreak >= 3 },
+        a("mini_streak_7", "Week of Snakes", "Play the Daily Snake 7 days in a row.", 1.5f) { it.bestDailyStreak >= 7 },
+        a("mini_timed", "Beat the Clock", "Score 300 in Time Attack.", 6f) { it.timedBest >= 300 },
+        a("mini_portal", "Wormhole", "Score 250 in Portals.", 7f) { it.portalBest >= 250 },
+        a("mini_mirror", "Mind Over Mirror", "Score 200 in Mirror Mind.", 4f) { it.mirrorBest >= 200 },
         a("completionist", "Infinity", "Earn every other achievement.", 0.1f) { it.unlocked >= TOTAL - 1 },
     )
 
