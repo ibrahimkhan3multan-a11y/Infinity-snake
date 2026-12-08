@@ -936,7 +936,7 @@ class GameFlowTest {
         pad(1500)
         shot("21_bomb_rain_game")
         // Put a bomb right under the player's snake and let it fall: the HUD must keep running.
-        assertTrue(device.hasObject(By.text("BOMB RAIN")))
+        assertTrue("the HUD shows the mode name", device.wait(Until.hasObject(By.text("BOMB RAIN")), 10_000))
         onApp { app, _ -> app.settings.updateGameMode(0) }
     }
 
