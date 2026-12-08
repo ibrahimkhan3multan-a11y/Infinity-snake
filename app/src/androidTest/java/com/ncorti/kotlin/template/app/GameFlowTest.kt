@@ -14,6 +14,7 @@ import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.Until
 import com.ncorti.kotlin.template.app.data.Settings
 import com.ncorti.kotlin.template.app.game.Cfg
+import com.ncorti.kotlin.template.app.minigame.MiniMode
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.hypot
@@ -1362,5 +1363,124 @@ class GameFlowTest {
             assertTrue(r.gateCount in 8..12)
         }
         assertEquals("every race is a new map", 3, maps.size)
+    }
+
+    /** Scrolls the current list until an element with this content description is on screen. */
+    private fun scrollToDesc(d: String): Boolean {
+        repeat(12) { attempt ->
+            if (device.hasObject(By.desc(d))) return true
+            val w = device.displayWidth
+            val h = device.displayHeight
+            val up = attempt >= 6
+            device.swipe(w / 2, (h * (if (up) 0.3 else 0.8)).toInt(), w / 2, (h * (if (up) 0.7 else 0.35)).toInt(), 25)
+            Thread.sleep(400)
+        }
+        return device.hasObject(By.desc(d))
+    }
+
+    private fun waitUntil(ms: Long, what: String, cond: () -> Boolean) {
+        val end = System.currentTimeMillis() + ms
+        while (System.currentTimeMillis() < end) {
+            if (cond()) return
+            Thread.sleep(150)
+        }
+        throw AssertionError("timed out waiting for: $what")
+    }
+
+    @Test
+    fun miniGamesHubListsAllSixAndSavesResults() {
+        assertTrue(device.wait(Until.hasObject(By.desc("Mini Games")), 10_000))
+        device.findObject(By.desc("Mini Games")).click()
+        waitFor("Mini Games")
+        shot("70_mini_hub")
+        for (t in listOf("Classic", "Wrap Around", "Maze Run", "Feast", "Light Trails", "Duel")) {
+            assertTrue("$t is listed", scrollToDesc("Play $t"))
+        }
+        // Classic: run into the wall, see the game over panel, and check the result was saved.
+        assertTrue(scrollToDesc("Play Classic"))
+        device.findObject(By.desc("Play Classic")).click()
+        waitFor("START")
+        shot("71_mini_classic_start")
+        val first = onApp { app, _ -> app.miniEngine!! }
+        click("START")
+        waitUntil(30_000, "the snake to move") { first.ticks > 3 }
+        shot("72_mini_classic_running")
+        assertTrue("game over after hitting the wall", device.wait(Until.hasObject(By.text("GAME OVER")), 60_000))
+        shot("73_mini_classic_over")
+        assertEquals(1, onApp { app, _ -> app.settings.miniPlays("classic") })
+        click("PLAY AGAIN")
+        waitFor("START")
+        assertNotSame("a fresh round", first, onApp { app, _ -> app.miniEngine!! })
+    }
+
+    @Test
+    fun miniGameControlsSwipeArrowKeysAndPause() {
+        onApp { app, _ -> app.playMini(MiniMode.WRAP) }
+        waitFor("START")
+        val e = onApp { app, _ -> app.miniEngine!! }
+        click("START")
+        waitUntil(30_000, "movement") { e.ticks > 2 }
+        // Arrow key.
+        device.findObject(By.desc("UP")).click()
+        waitUntil(10_000, "UP to turn the snake") { e.player.dir == 0 }
+        // Swipe on the board (the snake is heading up, so a swipe right is a legal turn).
+        val w = device.displayWidth
+        val h = device.displayHeight
+        device.swipe((w * 0.15).toInt(), (h * 0.5).toInt(), (w * 0.45).toInt(), (h * 0.5).toInt(), 12)
+        waitUntil(10_000, "a swipe right to turn the snake") { e.player.dir == 1 }
+        device.findObject(By.desc("DOWN")).click()
+        waitUntil(10_000, "DOWN to turn the snake") { e.player.dir == 2 }
+        device.findObject(By.desc("LEFT")).click()
+        waitUntil(10_000, "LEFT to turn the snake") { e.player.dir == 3 }
+        assertFalse("wrap-around never ends on a wall", e.over)
+        // Pause stops the clock.
+        click("PAUSE")
+        Thread.sleep(600)
+        val frozen = e.ticks
+        Thread.sleep(1500)
+        assertEquals("paused", frozen, e.ticks)
+        assertTrue(device.hasObject(By.text("PAUSED")))
+        shot("74_mini_paused")
+        click("RESUME")
+        waitUntil(20_000, "the clock to run again") { e.ticks > frozen }
+    }
+
+    @Test
+    fun everyMiniGameStartsAndRuns() {
+        for (m in MiniMode.values()) {
+            onApp { app, _ -> app.playMini(m) }
+            waitFor("START")
+            val e = onApp { app, _ -> app.miniEngine!! }
+            assertEquals(m, e.mode)
+            click("START")
+            waitUntil(30_000, "${m.title} to run") { e.ticks > 4 || e.over }
+            shot("75_mini_${m.id}")
+            onApp { app, _ -> app.open(Screen.MINIGAMES) }
+            waitFor("Mini Games")
+        }
+    }
+
+    @Test
+    fun miniGameScoresAreKeptAndEarnAchievements() {
+        onApp { app, _ ->
+            val st = app.settings
+            assertEquals(0, st.miniBest("classic"))
+            assertTrue(st.recordMini(MiniMode.CLASSIC, 350, false))
+            assertFalse("a lower score is not a new best", st.recordMini(MiniMode.CLASSIC, 120, false))
+            assertEquals(350, st.miniBest("classic"))
+            assertEquals(2, st.miniPlays("classic"))
+            assertTrue("mini_1" in st.achUnlocked)
+            assertTrue("mini_classic_300" in st.achUnlocked)
+            assertFalse("mini_all" in st.achUnlocked)
+            for (m in MiniMode.values()) st.recordMini(m, 10, false)
+            assertTrue("mini_all" in st.achUnlocked)
+            assertFalse("mini_duel" in st.achUnlocked)
+            st.recordMini(MiniMode.DUEL, 200, true)
+            st.recordMini(MiniMode.TRON, 400, true)
+            st.recordMini(MiniMode.MAZE, 900, true)
+            assertTrue("mini_duel" in st.achUnlocked)
+            assertTrue("mini_tron" in st.achUnlocked)
+            assertTrue("mini_maze" in st.achUnlocked)
+        }
     }
 }
