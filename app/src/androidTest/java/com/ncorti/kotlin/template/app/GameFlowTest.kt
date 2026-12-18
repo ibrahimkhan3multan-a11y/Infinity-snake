@@ -1138,9 +1138,13 @@ class GameFlowTest {
             // The mode changes the match: small map, 20 bots.
             onApp { app, _ -> app.settings.updateModMode("neon-pack.tiny-rumble"); app.back() }
             waitFor("PLAY")
-            startArena()
-            // 20 bots would eat an idle player while the test works, so keep the player safe straight away.
-            onApp { app, _ -> app.session!!.world.player.grace = 60f }
+            // 20 bots would eat an idle player while a slow emulator draws the first frames, so the player
+            // is made safe in the very same main-thread step that starts the match.
+            onApp { app, _ ->
+                app.startGame(false)
+                app.session!!.world.player.grace = 60f
+            }
+            waitFor("BOOST")
             val sess = session()
             assertNotNull(sess.modMode)
             assertEquals(2600f, sess.world.arena, 0.5f)
