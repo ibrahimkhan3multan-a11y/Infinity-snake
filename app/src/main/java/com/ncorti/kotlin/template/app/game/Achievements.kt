@@ -220,7 +220,7 @@ object Achievements {
         a("mini_duel", "Duelist", "Win a Duel against the bot.", 30f) { it.duelWins >= 1 },
         a("mini_wins_25", "Arcade Champ", "Win 25 mini games.", 2.0f) { it.miniWins >= 25 },
         a("mini_daily", "Daily Driver", "Play the Daily Snake.", 30f) { it.dailyPlays >= 1 },
-        a("mini_streak_3", "Hat Trick", "Play the Daily Snake 3 days in a row.", 8f) { it.bestDailyStreak >= 3 },
+        a("mini_streak_3", "Triple Slither", "Play the Daily Snake 3 days in a row.", 8f) { it.bestDailyStreak >= 3 },
         a("mini_streak_7", "Week of Snakes", "Play the Daily Snake 7 days in a row.", 1.5f) { it.bestDailyStreak >= 7 },
         a("mini_timed", "Beat the Clock", "Score 300 in Time Attack.", 6f) { it.timedBest >= 300 },
         a("mini_portal", "Wormhole", "Score 250 in Portals.", 7f) { it.portalBest >= 250 },

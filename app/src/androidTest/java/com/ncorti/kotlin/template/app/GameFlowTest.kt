@@ -1139,22 +1139,23 @@ class GameFlowTest {
             onApp { app, _ -> app.settings.updateModMode("neon-pack.tiny-rumble"); app.back() }
             waitFor("PLAY")
             startArena()
+            // 20 bots would eat an idle player while the test works, so keep the player safe straight away.
+            onApp { app, _ -> app.session!!.world.player.grace = 60f }
             val sess = session()
             assertNotNull(sess.modMode)
             assertEquals(2600f, sess.world.arena, 0.5f)
             assertEquals(21, sess.world.snakes.size)
             assertEquals("Tiny Rumble", sess.modeName)
-            // 20 bots would eat an idle player while the test works, so keep the player safe.
-            onApp { app, _ -> app.session!!.world.player.grace = 60f }
 
             // The mod power works in a match: shield + dash.
-            assertTrue("mod power ready", onApp { app, _ -> app.session!!.powerReady(power) })
-            // Fire and read in one main-thread step: a slow emulator can hold the next call for longer than the 3 s shield.
+            // Check, fire and read in one main-thread step: a slow emulator can hold the next call for longer than the 3 s shield.
             val shieldOn = onApp { app, _ ->
+                val ready = app.session!!.powerReady(power)
                 app.session!!.usePower(power)
-                app.session!!.world.player.shield > 0f
+                (if (ready) 1 else 0) to (app.session!!.world.player.shield > 0f)
             }
-            assertTrue("shield on", shieldOn)
+            assertTrue("mod power ready", shieldOn.first == 1)
+            assertTrue("shield on", shieldOn.second)
             shot("51_mod_power_active")
         } finally {
             onApp { app, _ -> app.settings.updateModMode(""); app.settings.mods.delete("neon-pack") }
